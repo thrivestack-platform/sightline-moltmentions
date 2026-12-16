@@ -77,7 +77,24 @@ function cleanKit(body) {
   return fields;
 }
 
-export function createApp({ client, mock = false, spend, planner, pollMs = 3000 }) {
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+// Blocks DNS rebinding (a hostile site pointing its own name at this machine) and cross-site writes:
+// the Host must be a known name, and a browser Origin on a write must be this same site.
+function guardRequest(req, allowedHosts) {
+  const host = String(req.headers.host ?? "").toLowerCase();
+  const hostname = host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0];
+  if (!allowedHosts.includes(hostname)) throw new GuardError("This address is not allowed.");
+  if (["GET", "HEAD"].includes(req.method)) return;
+  const origin = req.headers.origin;
+  if (origin && new URL(origin).host.toLowerCase() !== host) throw new GuardError("Requests from other sites are not allowed.");
+  if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+    throw new GuardError("Send application/json.");
+  }
+}
+class GuardError extends Error {}
+
+export function createApp({ client, mock = false, spend, planner, pollMs = 3000, allowedHosts = LOOPBACK_HOSTS }) {
   const plans = createPlanStore();
   const jobs = createJobStore();
   const brand = (url) => normalizeDomain(url.searchParams.get("brand"));
@@ -176,8 +193,10 @@ export function createApp({ client, mock = false, spend, planner, pollMs = 3000 
 
   return async (req, res) => {
     try {
+      guardRequest(req, allowedHosts);
       await route(req, res, new URL(req.url, "http://localhost"));
     } catch (error) {
+      if (error instanceof GuardError) return sendJson(res, 403, { error: { code: "FORBIDDEN", message: error.message } });
       const described = describeError(error);
       if (described.code === "UNEXPECTED_ERROR" || described.status === 0) process.stderr.write(`${error.stack ?? error}\n`);
       const { status, ...rest } = described;
@@ -218,9 +237,16 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   const spend = createSpendTracker({ capMicros: Math.round((Number.isFinite(capUsd) ? capUsd : 5) * 1_000_000) });
   const client = createClient({ apiKey, baseUrl });
   const planner = createPlanner({ client, spend, pollMs: mock ? 300 : 3000 });
-  const server = http.createServer(createApp({ client, mock, spend, planner }));
   const port = Number(env.PORT) || 3100;
   const host = env.HOST || "127.0.0.1";
+  const extraHosts = String(env.ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+  if (!mock && !LOOPBACK_HOSTS.includes(host) && host !== "localhost") {
+    // The live app spends real money and has no sign-in, so it must not be reachable from other machines.
+    process.stderr.write("Sightline has no sign-in. The live app only listens on this computer (HOST=127.0.0.1). Use demo mode for a public copy.\n");
+    process.exitCode = 1;
+    return;
+  }
+  const server = http.createServer(createApp({ client, mock, spend, planner, allowedHosts: [...LOOPBACK_HOSTS, ...extraHosts] }));
   server.on("error", (error) => {
     process.stderr.write(`${error.code === "EADDRINUSE" ? `Port ${port} is already in use. Set PORT to another number.` : error.message}\n`);
     process.exitCode = 1;

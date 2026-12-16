@@ -118,6 +118,24 @@ test("a confirmed plan runs once, bills the quote, and cannot be reused", async 
   assert.equal((await call("POST", "/api/run", body)).status, 409);
 });
 
+test("a run is refused, uncharged, if the prompt count changed after the quote", async () => {
+  const plan = await json(await call("POST", "/api/plan", { kind: "run", brand, engines: ["chatgpt"] }));
+  const before = mock.state.balanceMicros;
+  const list = await json(await call("GET", `/api/prompts?brand=${brand}`));
+  await call("DELETE", `/api/prompts/${list[0].id}?brand=${brand}`, {});
+  const started = await call("POST", "/api/run", { planId: plan.planId, confirmedMicros: plan.quote.totalMicros });
+  const { jobId } = await json(started);
+  let job;
+  for (let i = 0; i < 200; i += 1) {
+    job = await json(await call("GET", `/api/jobs/${jobId}`));
+    if (job.status !== "running") break;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  assert.equal(job.status, "failed");
+  assert.match(job.error.message, /prompts changed/);
+  assert.equal(mock.state.balanceMicros, before);
+});
+
 test("the daily limit blocks a plan that would pass it", async () => {
   spend.record(spend.remainingMicros() - 1000);
   const plan = await json(await call("POST", "/api/plan", { kind: "run", brand, engines: ["chatgpt", "gemini", "google-ai-overview"] }));
@@ -133,4 +151,22 @@ test("without a key the real server explains and exits", async () => {
   );
   assert.equal(out.code, 1);
   assert.match(out.stderr, /MOLTMENTIONS_API_KEY is not set/);
+});
+
+test("a request with a foreign Host header is refused (DNS rebinding)", async () => {
+  const res = await new Promise((resolve, reject) => {
+    const req = http.request({ host: "127.0.0.1", port: app.address().port, path: "/api/bootstrap", headers: { Host: "evil.example" } }, resolve);
+    req.on("error", reject);
+    req.end();
+  });
+  assert.equal(res.statusCode, 403);
+  res.resume();
+});
+
+test("writes from another site, or without JSON, are refused", async () => {
+  const body = JSON.stringify({ kind: "run", brand, engines: ["chatgpt"] });
+  const cross = await fetch(origin + "/api/plan", { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://evil.example" }, body });
+  assert.equal(cross.status, 403);
+  const form = await fetch(origin + "/api/plan", { method: "POST", headers: { "Content-Type": "text/plain" }, body });
+  assert.equal(form.status, 403);
 });

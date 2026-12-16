@@ -1,6 +1,7 @@
 // First-time setup: four short screens. Each one reads what already exists, so leaving halfway
 // and coming back never asks (or charges) for the same thing twice.
-import { clear, errorText, get, h, payFlow, send, toast } from "../ui.js";
+import { plainFrame } from "../chrome.js";
+import { bare, clear, errorText, get, h, payFlow, send, toast } from "../ui.js";
 
 const ROLES = ["Marketing lead", "Content or SEO", "Founder", "Agency", "Something else"];
 const MARKETS = [["US", "United States"], ["GB", "United Kingdom"], ["CA", "Canada"], ["AU", "Australia"], ["DE", "Germany"], ["FR", "France"], ["IN", "India"], ["BR", "Brazil"]];
@@ -8,6 +9,8 @@ const LANGUAGES = ["English", "Spanish", "Portuguese", "German", "French"];
 const DOMAIN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
 const stem = (domain) => domain.split(".")[0].replace(/^./, (c) => c.toUpperCase());
+// The four screens, as the side list names them. Index + 1 is the step number.
+const STEPS = [["You", "Who you are"], ["Your brand", "We read your website"], ["Your market", "Competitors and topics"], ["First check", "Ask the AI engines"]];
 const field = (label, input, hint) => h("label", { class: "field" }, label, hint ? h("span", { class: "hint" }, hint) : null, input);
 
 export async function renderOnboarding(root, ctx) {
@@ -35,16 +38,24 @@ export async function renderOnboarding(root, ctx) {
 
   const frame = (title, lead, ...content) => {
     clear(root);
-    root.append(
-      h("div", { class: "onb" },
-        h("div", { class: "onb-card" },
-          h("div", { class: "brandline" }, "Sightline", state.brands.length ? h("span", {}, " · ", h("a", { href: "#/overview" }, "Back to the app")) : null),
+    const steps = h("ol", { class: "onb-steps", "aria-label": "Setup steps" }, STEPS.map(([name, text], i) => {
+      const n = i + 1;
+      const state_ = n < step ? "done" : n === step ? "now" : "todo";
+      return h("li", { class: state_, "aria-current": n === step ? "step" : null },
+        h("span", { class: "dot", "aria-hidden": "true" }, n < step ? "✓" : String(n)),
+        h("span", { class: "txt" }, h("b", {}, name), h("small", {}, text)));
+    }));
+    root.append(plainFrame(state,
+      h("div", { class: "onb-layout" },
+        h("aside", { class: "onb-side" }, h("p", { class: "kick" }, "Set up a brand"), steps,
+          state.brands.length ? h("a", { class: "onb-back", href: "#/brands" }, "‹ Back to brands") : null),
+        h("div", { class: "onb-card card" },
+          h("div", { class: "brandline" }, `Step ${step} of 4`),
           h("div", { class: "progress", role: "progressbar", "aria-valuemin": "1", "aria-valuemax": "4", "aria-valuenow": String(step), "aria-label": `Step ${step} of 4` },
             [1, 2, 3, 4].map((n) => h("span", { class: n <= step ? "on" : "" }))),
           h("h1", {}, title),
-          lead ? h("p", { class: "muted" }, lead) : null,
-          ...content)),
-    );
+          lead ? h("p", { class: "sub" }, lead) : null,
+          ...content))));
     root.querySelector("input, select, button.primary")?.focus();
   };
 
@@ -58,7 +69,7 @@ export async function renderOnboarding(root, ctx) {
     const site = h("input", { value: domain ?? profile.website ?? "", placeholder: "acme.com", inputmode: "url", autocomplete: "off", required: true });
     const submit = h("button", { class: "btn primary", type: "submit" }, "Continue");
     frame("Let's find out what AI says about you", "Two minutes. We read your website, then ask the AI engines what your buyers would ask.",
-      h("form", { class: "grid2", style: "grid-template-columns:1fr", onsubmit: async (e) => {
+      h("form", { class: "form-stack", onsubmit: async (e) => {
         e.preventDefault();
         err.hidden = true;
         const host = site.value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
@@ -93,7 +104,7 @@ export async function renderOnboarding(root, ctx) {
     const market = h("select", {}, MARKETS.map(([code, label]) => h("option", { value: code }, label)));
     const language = h("select", {}, LANGUAGES.map((l) => h("option", {}, l)));
     frame("Is this your company?", `We will read ${domain} and write up what we find: what you do, who you sell to, and who you compete with.`,
-      h("div", { class: "found" }, h("strong", {}, stem(domain)), h("div", { class: "muted" }, domain)),
+      h("div", { class: "found" }, h("strong", {}, stem(domain)), h("div", { class: "hint" }, domain)),
       h("div", { class: "grid2" }, field("Market", market), field("Language", language)),
       h("div", { class: "actions" }, back(),
         h("button", { class: "btn primary", type: "button", onclick: () => payFlow({
@@ -114,7 +125,7 @@ export async function renderOnboarding(root, ctx) {
   }
 
   async function screenMarket() {
-    frame("Your market", "Here is what we understood. Untick anything that is wrong.", h("p", { class: "muted" }, "Loading what we found…"));
+    frame("Your market", "Here is what we understood. Untick anything that is wrong.", h("p", { class: "hint" }, "Loading what we found…"));
     try {
       kit = await get(`/api/kit?brand=${encodeURIComponent(domain)}`);
     } catch (e) {
@@ -128,7 +139,7 @@ export async function renderOnboarding(root, ctx) {
   function drawMarket(pickedC, pickedT) {
     const err = errorLine();
     const checks = (list, picked) => h("div", { class: "checks" }, list.map((item) =>
-      h("label", { class: "check" }, h("input", { type: "checkbox", checked: picked.has(item), onchange: (e) => (e.target.checked ? picked.add(item) : picked.delete(item)) }), item)));
+      h("label", { class: "check" }, h("input", { type: "checkbox", checked: picked.has(item), onchange: (e) => (e.target.checked ? picked.add(item) : picked.delete(item)) }), bare(item))));
     const addC = h("input", { placeholder: "Add a competitor, such as wave.com" });
     const addT = h("input", { placeholder: "Add a topic, such as invoicing for freelancers" });
     const add = (input, list, picked, valid) => () => {
@@ -139,7 +150,7 @@ export async function renderOnboarding(root, ctx) {
       drawMarket(pickedC, pickedT);
     };
     frame("Your market", "Here is what we understood. Untick anything that is wrong.",
-      h("div", { class: "found" }, h("p", {}, kit.description || "No description found."), h("div", { class: "muted" }, [kit.industry, kit.business_model].filter(Boolean).join(" · "))),
+      h("div", { class: "found" }, h("p", {}, kit.description || "No description found."), h("div", { class: "hint" }, [kit.industry, kit.business_model].filter(Boolean).join(" · "))),
       h("h3", {}, "Who do you compete with?"), checks(competitors, pickedC),
       h("div", { class: "row" }, addC, h("button", { class: "btn", type: "button", onclick: add(addC, competitors, pickedC, (v) => DOMAIN.test(v)) }, "Add")),
       h("h3", {}, "Which topics should we ask about?"), checks(topics, pickedT),
@@ -191,7 +202,7 @@ export async function renderOnboarding(root, ctx) {
       });
     };
     frame("Run your first check", promptCount ? `You already have ${promptCount} prompts. Pick the engines to ask.` : `We will write prompts for your ${topicList.length} topics, then ask the engines.`,
-      h("h3", {}, "Engines"), engines, h("p", { class: "muted" }, "Each engine adds to the price. You will see the total before anything is spent."),
+      h("h3", {}, "Engines"), engines, h("p", { class: "hint" }, "Each engine adds to the price. You will see the total before anything is spent."),
       promptCount ? null : field("How many prompts", count),
       err,
       h("div", { class: "actions" }, back(),

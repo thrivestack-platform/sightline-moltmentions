@@ -50,7 +50,7 @@ export async function render({ state, brand, reload }) {
         : emptyState("No prompts to ask", "Add prompts first.", h("a", { class: "btn primary", href: "#/prompts" }, "Add prompts"))),
     panel("What past checks cost", null,
       history.length
-        ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Prompts"), h("th", { class: "num" }, "Billed"))),
-            h("tbody", {}, history.map((t) => h("tr", {}, h("td", {}, date(t.at)), h("td", {}, String(t.quantity)), h("td", { class: "num" }, usd(-t.micros))))))
-        : h("p", { class: "muted" }, "Nothing billed yet.")));
+        ? h("div", { class: "scroll" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Date"), h("th", {}, "Prompts"), h("th", { class: "r" }, "Billed"))),
+            h("tbody", {}, history.map((t) => h("tr", {}, h("td", {}, date(t.at)), h("td", {}, String(t.quantity)), h("td", { class: "r" }, usd(-t.micros)))))))
+        : h("p", { class: "hint" }, "Nothing billed yet.")));
 }

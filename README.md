@@ -22,18 +22,19 @@ The app is built and runs end to end. To try it with no key and no cost, run `np
 ## The whole journey
 
 ```text
-   Visit Sightline
+   Open Sightline
          |
          v
-  +---------------+     first time      +-----------------------+
-  |  Signed in?   | ------------------> |      Onboarding       |
-  +---------------+                     |  (4 short screens)    |
-         | yes                          +-----------+-----------+
+  +---------------+   + Create brand    +-----------------------+
+  | Choose a brand| ------------------> |      Onboarding       |
+  | (always first)|                     |  (4 short screens)    |
+  +---------------+                     +-----------+-----------+
+         | open a brand                             |
          |                                          |
          v                                          v
   +-------------------------------------------------------------+
   |                          THE APP                            |
-  |  Overview  Prompts  Runs  Competitors  Sources  Actions ... |
+  |  Overview  Prompts  Runs  Competitors  Sources  Recommend. ...|
   +----+-----------+----------+-----------------------+---------+
        |           |          |                       |
        |           |          v                       v
@@ -163,7 +164,7 @@ Every paid action in the app follows the same path, so users always know what th
 
 ## The app
 
-Left menu, brand switcher at the top, balance in the corner.
+The app always opens on a brand picker that lists your brands, with a "+ Create brand" button that goes through onboarding. Opening a brand shows its dashboard: left menu, an "All brands" link and the brand name at the top, balance in the corner.
 
 ```text
 +----------+-------------------------------------------------------+
@@ -175,13 +176,17 @@ Left menu, brand switcher at the top, balance in the corner.
 | Competit.|                                                       |
 | Sources  |                                                       |
 | Brand kit|                                                       |
-| Actions  |                                                       |
+| Recommend|                                                       |
 | Spend    |                                                       |
 | Settings |                                                       |
 +----------+-------------------------------------------------------+
 ```
 
-The look follows the MoltMentions design system (colours, fonts, buttons, dark and light themes), and the results pages are the live version of the assessment report tabs.
+The look is the MoltMentions report template's own, taken from the two templates in the documentation repo (`report-template/`): the dotted top bar with the big serif title, the rounded side menu with icons that collapses to a strip, the score gauge, metric tiles, mono tags, sticky-header tables and orange bars, and, for Recommendations, the recommendations template's expandable rows, chevron stage bar and copy boxes. The results pages are the live version of those report tabs. Sightline adds only what a report does not need: forms, buttons, inline price panels and toasts.
+
+The three fonts (Libre Franklin, Source Serif 4, IBM Plex Mono) load from Google Fonts, as in the templates, so the server's content security policy allows `fonts.googleapis.com` and `fonts.gstatic.com` and nothing else outside the app. Without them the pages fall back to system fonts.
+
+Brand logos on the brand picker are the one lookup that does not go through the MoltMentions API, because the public API has no logo endpoint. Sightline's server fetches each brand's favicon from Google's favicon service (`t1.gstatic.com/faviconV2`, the same source the MoltMentions MCP `get_brand_logos` tool uses), keeps it for 24 hours and serves it to the page from `/api/logo?domain=...`. Only the brand's public domain is sent. Nothing is fetched for anything that is not a plain public domain, and when the lookup fails the picker shows the brand's initial instead. Demo mode makes the same lookup.
 
 ### Overview
 
@@ -256,22 +261,28 @@ Each row: read the answers, or remove the prompt.
 +--------------------------------------------------------------+
 ```
 
-### Actions (what to fix)
+### Recommendations (what to fix and publish)
+
+Recommendations is a parent in the left menu. It expands and collapses, and it remembers which. Its pages are drawn like the MoltMentions recommendations report: expandable rows with a priority tag, who should act, and a prompt to copy and hand to an AI agent.
 
 ```text
-+--------------------------------------------------------------+
-|  Actions                                                     |
-|  [ Audit a page ]  [ Scan my site ]  [ Content ideas ]       |
-|                                                              |
-|  Page audit: acme.com/pricing                 Score 72/100   |
-|   HIGH    AI crawlers are blocked in robots.txt   [ See fix ]|
-|   MEDIUM  No FAQ section for buyer questions      [ See fix ]|
-|                                                              |
-|  Content ideas                                               |
-|   Write: "Invoicing for agencies, a buyer's guide"  [Outline]|
-|   Get listed: capterra.com category page          [Template] |
-+--------------------------------------------------------------+
+ Recommendations  ^
+   Overview                 stages, who fixes what, what has not been run yet
+   TECHNICAL
+     Crawl insights     3   can AI crawlers read the site
+     Entity signals     0   schema and entity signals
+     Content and SEO    3   how the audited pages are written
+   CONTENT
+     Owned              3   pages to publish on your site
+     Earned             3   placements on other sites AI cites
+
+  HIGH  robots txt allows ai crawlers     engineering   FAIL   +
+        Fix on:          Whole site
+        What it checks / Why fix it / How to fix (code, Copy)
+        Hand it to your agent  [ Copy ]
 ```
+
+When a part has not been run, the page shows a dashed "Next step" panel with the button. Audit a page, Scan my site and Content ideas are always at the top of the page, and each shows its exact price in a panel inside the page first.
 
 ### Other pages, in short
 
@@ -292,7 +303,7 @@ Each row: read the answers, or remove the prompt.
 | Runs | Runs, Wallet estimate |
 | Competitors, Brand kit | Brand kit |
 | Sources | Analytics (cited domains, cited pages) |
-| Actions | Page audit, Crawl insights, Content ideas |
+| Recommendations | Page audit, Crawl insights, Content ideas |
 | Spend | Wallet balance, transactions, usage |
 | Settings | Brands |
 
@@ -314,6 +325,8 @@ Needs Node 20.12 or newer. There is nothing to install: the app has no dependenc
 3. Copy .env.example to .env and put the key in it.   (.env is git-ignored)
 4. npm start        or        npm run demo   (no key, no cost, example brand)
    npm run demo:new   (no key, no cost, starts at onboarding with an empty account)
+   npm run live       (same as start, and restarts itself when you change a file)
+   npm run live:demo  (same as demo, and restarts itself when you change a file)
 ```
 
 ## Status
@@ -322,7 +335,7 @@ All nine pages and the four onboarding screens are built and run end to end agai
 
 The real screens differ from the sketches above in a few ways:
 
-- The price of each paid action appears in a confirmation dialog, not inline on the page.
+- The price of each paid action appears in a panel inside the page, never in a popup. Nothing in the app opens an overlay.
 - The Runs page shows the latest check plus what past checks cost. The API has no list of runs, so history comes from billing records.
 - The trend chart makes one API call per week, because the API has no time series.
 - Onboarding builds the full brand profile in one paid step.

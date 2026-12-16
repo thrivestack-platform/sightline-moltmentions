@@ -50,6 +50,9 @@ function append(node, children) {
   }
 }
 
+// A saved competitor looks like "make.com[Make, Integromat]"; people see just the domain. Same rule as lib/kit.js.
+export const bare = (value) => String(value ?? "").replace(/\s*\[.*\]\s*$/s, "").trim();
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const clear = (node) => node.replaceChildren();
 
@@ -99,6 +102,8 @@ export const send = (method, path, body) => call(method, path, body ?? {});
 
 export const errorText = (e) => `${e.message}${e.requestId ? ` (request ${e.requestId})` : ""}`;
 
+import { tier } from "./views/tier.js";
+
 // ---- Pieces ----
 export function toast(message, kind = "ok") {
   const box = $("#toasts") ?? document.body.appendChild(h("div", { id: "toasts", role: "status", "aria-live": "polite" }));
@@ -113,50 +118,75 @@ export const emptyState = (title, text, action) =>
   h("div", { class: "empty" }, h("h3", {}, title), h("p", { class: "muted" }, text), action ?? null);
 
 export const errorPanel = (error, retry) =>
-  h("div", { class: "panel error-panel", role: "alert" }, h("h3", {}, "This page could not load"), h("p", {}, errorText(error)), retry ? h("button", { class: "btn", onclick: retry }, "Try again") : null);
+  h("div", { class: "card error-panel", role: "alert" }, h("h3", {}, "This page could not load"), h("p", {}, errorText(error)), retry ? h("button", { class: "btn", onclick: retry }, "Try again") : null);
 
 export const panel = (title, sub, ...body) =>
-  h("section", { class: "panel" }, title ? h("header", { class: "panel-head" }, h("h2", {}, title), sub ? h("p", { class: "muted" }, sub) : null) : null, ...body);
+  h("section", { class: "card" }, title ? h("div", { class: "ch" }, h("div", {}, h("h3", {}, title), sub ? h("p", { class: "hint" }, sub) : null)) : null, ...body);
 
 export const tag = (text, kind = "") => h("span", { class: `tag ${kind}` }, text);
 
 export const pageHead = (title, sub, ...actions) =>
-  h("div", { class: "page-head" }, h("div", {}, h("h1", {}, title), sub ? h("p", { class: "muted" }, sub) : null), h("div", { class: "row" }, ...actions));
+  h("div", { class: "phead page-head" }, h("div", {}, h("h1", {}, title), sub ? h("p", { class: "sub" }, sub) : null), h("div", { class: "acts" }, ...actions));
 
 export const stat = (label, value, change) =>
-  h("div", { class: "stat" }, h("div", { class: "label" }, label), h("div", { class: "value" }, value), change ?? h("span", { class: "delta flat" }, " "));
+  h("div", { class: "mt" }, h("span", { class: "kick" }, label), h("b", {}, value), change ?? h("span", { class: "mtd" }, " "));
+
+// A visibility value as the report draws it: a coloured dot, the percentage and the tier word.
+export const visibilityDot = (value) => {
+  if (value === null || value === undefined) return h("span", { class: "muted" }, "not measured");
+  const { label, kind } = tier(value);
+  return h("span", { class: "vc" }, h("i", { class: `d-${kind}` }), `${Math.round(value * 100)}%`, h("small", {}, label));
+};
 
 export function segmented(options, value, onChange) {
   return h(
     "div",
-    { class: "segmented", role: "tablist" },
+    { class: "seg", role: "group" },
     options.map((o) =>
-      h("button", { class: `seg ${o.value === value ? "on" : ""}`, role: "tab", "aria-selected": String(o.value === value), onclick: () => onChange(o.value) }, o.label),
+      h("button", { type: "button", "aria-pressed": String(o.value === value), onclick: () => onChange(o.value) }, o.label),
     ),
   );
 }
 
+// Nothing in Sightline opens a popup or an overlay. Confirmations, prices, details and small forms
+// all appear as an inline panel in the page itself: under the page header, or at the end of the
+// onboarding card. Only one is open at a time. The name stays `modal` so callers do not change.
+let openSheet = null;
+
+// Puts an inline panel in the page flow: under the page header, or at the end of the onboarding card.
+function placeInline(node) {
+  const host = document.querySelector("#view") ?? document.querySelector(".onb-card") ?? document.body;
+  const head = host.querySelector(":scope > .page > .page-head, :scope > .page-head");
+  if (head) head.after(node);
+  else if (host.id === "view") host.prepend(node);
+  else host.append(node);
+  return host;
+}
+
 export function modal(content, { title, onClose } = {}) {
+  openSheet?.close();
   const previous = document.activeElement;
+  let closed = false;
   const close = () => {
-    document.removeEventListener("keydown", onKey);
-    overlay.remove();
+    if (closed) return;
+    closed = true;
+    if (openSheet?.sheet === sheet) openSheet = null;
+    sheet.remove();
     previous?.focus?.();
     onClose?.();
   };
-  const onKey = (e) => e.key === "Escape" && close();
-  const overlay = h(
-    "div",
-    { class: "scrim", onclick: (e) => e.target === overlay && close() },
-    h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title ?? "Dialog" },
-      h("button", { class: "icon-btn close", "aria-label": "Close", onclick: close }, "×"),
-      title ? h("h2", {}, title) : null,
-      content),
+  const sheet = h(
+    "section",
+    { class: "inline-sheet", role: "region", "aria-label": title ?? "Details", onkeydown: (e) => e.key === "Escape" && close() },
+    h("button", { class: "icon-btn close", type: "button", "aria-label": "Close", onclick: close }, "×"),
+    title ? h("h2", {}, title) : null,
+    content,
   );
-  document.addEventListener("keydown", onKey);
-  document.body.append(overlay);
-  (overlay.querySelector("input, select, textarea, button.primary") ?? overlay.querySelector("button"))?.focus();
-  return { close, overlay };
+  placeInline(sheet);
+  openSheet = { sheet, close };
+  sheet.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  (sheet.querySelector("input, select, textarea, button.primary") ?? sheet.querySelector("button"))?.focus({ preventScroll: true });
+  return { close, overlay: sheet };
 }
 
 export function confirmDialog({ title, text, confirmLabel, danger = false }) {
@@ -181,7 +211,7 @@ export function confirmDialog({ title, text, confirmLabel, danger = false }) {
 export function lineChart(points, { height = 190 } = {}) {
   const W = 640;
   const H = height;
-  const pad = { l: 38, r: 12, t: 12, b: 26 };
+  const pad = { l: 38, r: 26, t: 12, b: 26 };
   const x = (i) => pad.l + (points.length < 2 ? 0 : (i * (W - pad.l - pad.r)) / (points.length - 1));
   const y = (v) => pad.t + (1 - v) * (H - pad.t - pad.b);
   const grid = [0, 0.25, 0.5, 0.75, 1].map((g) =>
@@ -204,8 +234,8 @@ export function lineChart(points, { height = 190 } = {}) {
   return s("svg", { viewBox: `0 0 ${W} ${H}`, class: "chart", role: "img", "aria-label": "Visibility over time" }, ...grid, ...lines, ...dots, ...labels);
 }
 
-export const barRow = (label, value, text) =>
-  h("div", { class: "barrow" }, h("span", { class: "barlabel" }, label), h("span", { class: "track" }, h("span", { class: "fill", style: `width:${Math.round(Math.max(0, Math.min(1, value ?? 0)) * 100)}%` })), h("span", { class: "barvalue" }, text));
+export const barRow = (label, value, text, { own = false } = {}) =>
+  h("div", { class: `bar-row ${own ? "own" : ""}` }, h("span", { class: "nm" }, label), h("span", { class: "trk" }, h("i", { style: `width:${Math.round(Math.max(0, Math.min(1, value ?? 0)) * 100)}%` })), h("span", { class: "v" }, text));
 
 // ---- The cost gate, as a dialog ----
 // quote -> show every line and the total -> the person confirms that amount -> the server runs it.
@@ -237,8 +267,8 @@ export function payFlow({ title, intro, request, confirmLabel = "Run it", onDone
     const go = h("button", { class: "btn primary", disabled: Boolean(reason), onclick: () => start(plan) }, `${confirmLabel}, spend ${usd(q.totalMicros)}`);
     body.append(
       intro ? h("p", { class: "muted" }, intro) : null,
-      h("table", { class: "quote" }, h("tbody", {}, ...q.lines.map((l) => h("tr", {}, h("td", {}, l.label), h("td", { class: "num" }, usd(l.micros)))),
-        h("tr", { class: "total" }, h("td", {}, "Total"), h("td", { class: "num" }, usd(q.totalMicros))))),
+      h("table", { class: "quote" }, h("tbody", {}, ...q.lines.map((l) => h("tr", {}, h("td", {}, l.label), h("td", { class: "r" }, usd(l.micros)))),
+        h("tr", { class: "total" }, h("td", {}, "Total"), h("td", { class: "r" }, usd(q.totalMicros))))),
       h("p", { class: "muted" }, `Balance ${usd(q.availableMicros)}`),
       reason ? h("p", { class: "error", role: "alert" }, reason) : null,
       h("div", { class: "actions" }, h("button", { class: "btn", onclick: m.close }, "Cancel"), go),
@@ -286,16 +316,20 @@ export function payFlow({ title, intro, request, confirmLabel = "Run it", onDone
   return m;
 }
 
-// ---- Working state: shimmer over the page and a status pill ----
+// ---- Working state: a status card in the page, with a spinner and a moving bar ----
+// The page stays fully readable. Clicks are blocked on it until the job ends.
 export function startWorking(text) {
-  const target = document.querySelector("#view") ?? document.querySelector(".onb-card") ?? document.body;
-  target.classList.add("is-working");
-  const label = h("span", {}, text);
-  const pill = h("div", { class: "working-pill", role: "status", "aria-live": "polite" }, h("span", { class: "dots" }, h("i"), h("i"), h("i")), label);
-  document.body.append(pill);
+  const label = h("span", { class: "working-text" }, text);
+  const card = h("section", { class: "working-card", role: "status", "aria-live": "polite" },
+    h("span", { class: "spinner", "aria-hidden": "true" }), label,
+    h("span", { class: "working-bar", "aria-hidden": "true" }, h("i")));
+  const host = placeInline(card);
+  host.classList.add("is-working");
+  host.setAttribute("aria-busy", "true");
+  card.scrollIntoView({ block: "nearest", behavior: "smooth" });
   return {
     say: (t) => { label.textContent = t; },
-    stop: () => { target.classList.remove("is-working"); pill.remove(); },
+    stop: () => { host.classList.remove("is-working"); host.removeAttribute("aria-busy"); card.remove(); },
   };
 }
 

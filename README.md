@@ -2,11 +2,11 @@
 
 Sightline is a sample SaaS product that shows marketing teams how AI engines talk about their brand. It is a made-up company. Its job is to prove that a complete, working product can be built on the MoltMentions API alone.
 
-This file is the plan. Nothing is built yet. Change anything you like, then we build.
+The app is built and runs end to end. To try it with no key and no cost, run `npm run demo` and open http://127.0.0.1:3100. The sketches below are the original plan, and the real screens differ in small ways (see "Status" at the end).
 
 ## What a user can do
 
-1. Sign up and set up their brand in about two minutes.
+1. Set up their brand in about two minutes.
 2. See where AI engines mention them, who gets cited instead, and how that changes over time.
 3. Add and remove the prompts their buyers would ask.
 4. Re-run the check whenever they want, always seeing the price first.
@@ -304,7 +304,9 @@ Because the whole product runs on one dedicated account, the balance is shared b
 - A daily spend limit stops the app from spending more than a set amount (default $5, set in `.env`).
 - A public copy on a subdomain can run in demo mode only, so nobody spends real credit.
 
-## Setup (when built)
+## Setup
+
+Needs Node 20.12 or newer. There is nothing to install: the app has no dependencies. Run `npm test` to check it.
 
 ```text
 1. Create a MoltMentions account just for Sightline and add some credit.
@@ -314,26 +316,22 @@ Because the whole product runs on one dedicated account, the balance is shared b
    npm run demo:new   (no key, no cost, starts at onboarding with an empty account)
 ```
 
-## Build order
+## Status
 
-1. Fake API with a full example brand (so every screen can be built and tested for free).
-2. Onboarding.
-3. Overview, Prompts, Runs.
-4. Competitors, Sources, Brand kit.
-5. Actions, Spend, Settings.
-6. Phone and tablet layouts, accessibility, end-to-end tests.
-7. One live run on the real account, with the spend agreed first.
-8. Demo copy on a subdomain.
+All nine pages and the four onboarding screens are built and run end to end against the built-in fake API. `npm test` runs 13 server tests. The pages were also checked in a browser at desktop, tablet and phone widths, in dark and light.
 
-## Still to confirm
+The real screens differ from the sketches above in a few ways:
 
-- **Where it lives:** in its own public repo (`sightline-moltmentions`)?
-- **Name:** "Sightline" is a placeholder and may clash with a real company. Check before any public use.
-- **Public copy:** demo mode only (recommended) or live with the daily limit?
-- **Not yet checked against the live API:** whether the price quote covers every action (the content-ideas action name is a guess), and the whole app has only run against the fake API so far. The engine list may change until about 18 December, so the app keeps it in one file (`lib/plans.js`) rather than reading it from the API.
+- The price of each paid action appears in a confirmation dialog, not inline on the page.
+- The Runs page shows the latest check plus what past checks cost. The API has no list of runs, so history comes from billing records.
+- The trend chart makes one API call per week, because the API has no time series.
+- Onboarding builds the full brand profile in one paid step.
+- The Prompts page can add and remove prompts. The API has no call to edit a prompt or move it to another topic.
+
+Things to know when you build on it:
+
+- **Engine list.** It is kept in one file, `lib/plans.js`, and not read from the API. Edit it there if the supported engines change.
+- **Content ideas price.** That quote uses the action name `content_ideas.recommendations`. If the quote is refused, check the name in `lib/plans.js` against the API reference.
+- **No sign-in.** The live app listens only on your own computer. A public copy should run in demo mode only.
 
 Out of scope for version 1: teams and roles, payments inside Sightline, scheduled runs, email reports, white-label.
-
-## Built so far
-
-All nine pages and the four onboarding screens are built and run end to end against the fake API (`npm test` runs 10 server tests; the flows were also clicked through in a browser). Differences from the sketches above: the Runs page shows the latest check plus what past checks cost (the API has no list of runs, so history comes from billing records), the trend chart makes one API call per week, and onboarding builds the full brand profile in one paid step.

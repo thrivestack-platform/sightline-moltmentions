@@ -1,7 +1,9 @@
-// Facts for the gate: importer is `node --test test/`; covers server.js routes against the fake API in mock/mock-api.js.
+// Server tests: routes, the cost gate and the safety checks, all against the fake API in mock/mock-api.js.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -146,9 +148,12 @@ test("the daily limit blocks a plan that would pass it", async () => {
 });
 
 test("without a key the real server explains and exits", async () => {
+  // The server reads a key file from its working directory, so run it from an empty folder. That way
+  // the test passes on a computer that already has a real key set up.
+  const empty = await mkdtemp(path.join(os.tmpdir(), "sightline-nokey-"));
   const out = await new Promise((resolve) =>
-    execFile(process.execPath, ["server.js"], { cwd: ROOT, env: { PATH: process.env.PATH, NODE_ENV: "test" } }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stderr })),
-  );
+    execFile(process.execPath, [path.join(ROOT, "server.js")], { cwd: empty, env: { PATH: process.env.PATH, NODE_ENV: "test" } }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stderr })),
+  ).finally(() => rm(empty, { recursive: true, force: true }));
   assert.equal(out.code, 1);
   assert.match(out.stderr, /MOLTMENTIONS_API_KEY is not set/);
 });

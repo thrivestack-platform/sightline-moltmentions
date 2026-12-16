@@ -8,8 +8,10 @@ import { createClient, DEFAULT_BASE_URL } from "./lib/client.js";
 import { CostGateError, assertConfirmed } from "./lib/cost.js";
 import { InputError, describeError } from "./lib/errors.js";
 import { createJobStore, createPlanStore } from "./lib/jobs.js";
+import { createLogoService, isLogoDomain } from "./lib/logos.js";
 import { ENGINES, createPlanner, normalizeDomain } from "./lib/plans.js";
 import * as reads from "./lib/reads.js";
+import { report } from "./lib/report.js";
 import { createSpendTracker } from "./lib/spend.js";
 import { createMockApi } from "./mock/mock-api.js";
 
@@ -18,12 +20,12 @@ const MAX_BODY_BYTES = 16 * 1024;
 // Only these files are served, so nothing else in the project can leak.
 const STATIC = [
   [/^\/$/, "index.html", "text/html; charset=utf-8"],
-  [/^\/(app|ui)\.js$/, null, "text/javascript; charset=utf-8"],
+  [/^\/(app|ui|routes|chrome)\.js$/, null, "text/javascript; charset=utf-8"],
   [/^\/views\/[a-z-]+\.js$/, null, "text/javascript; charset=utf-8"],
   [/^\/style\.css$/, null, "text/css; charset=utf-8"],
 ];
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "X-Frame-Options": "DENY",
@@ -94,7 +96,7 @@ function guardRequest(req, allowedHosts) {
 }
 class GuardError extends Error {}
 
-export function createApp({ client, mock = false, spend, planner, pollMs = 3000, allowedHosts = LOOPBACK_HOSTS }) {
+export function createApp({ client, mock = false, spend, planner, logos = createLogoService(), pollMs = 3000, allowedHosts = LOOPBACK_HOSTS }) {
   const plans = createPlanStore();
   const jobs = createJobStore();
   const brand = (url) => normalizeDomain(url.searchParams.get("brand"));
@@ -106,6 +108,14 @@ export function createApp({ client, mock = false, spend, planner, pollMs = 3000,
     const seg = pathname.split("/").filter(Boolean); // ["api", ...]
 
     if (seg[0] === "api") {
+      if (method === "GET" && pathname === "/api/logo") {
+        const domain = url.searchParams.get("domain") ?? "";
+        if (!isLogoDomain(domain)) throw new InputError("Give a domain such as stripe.com.");
+        const logo = await logos.get(domain);
+        if (!logo) return sendJson(res, 404, { error: { name: "NO_LOGO", description: "No logo for that domain." } });
+        res.writeHead(200, { "Content-Type": logo.type, "Cache-Control": "public, max-age=86400", ...SECURITY_HEADERS });
+        return res.end(logo.body);
+      }
       if (method === "GET" && pathname === "/api/bootstrap") {
         const [brands, availableMicros] = await Promise.all([reads.listBrands(client), reads.balance(client)]);
         return ok(res, { mock, engines: ENGINES, cap: { capMicros: spend.capMicros, spentMicros: spend.spentMicros() }, availableMicros, brands });
@@ -136,12 +146,13 @@ export function createApp({ client, mock = false, spend, planner, pollMs = 3000,
         return ok(res, saved.data);
       }
       if (method === "GET" && pathname === "/api/overview") return ok(res, await reads.overview(client, brand(url)));
+      if (method === "GET" && pathname === "/api/report") return ok(res, await report(client, brand(url)));
       if (method === "GET" && pathname === "/api/prompts") return ok(res, await reads.listPrompts(client, brand(url)));
       if (seg[1] === "prompts" && seg[2] && seg[3] === "answers" && method === "GET") {
         return ok(res, await reads.promptAnswers(client, brand(url), seg[2]));
       }
       if (seg[1] === "prompts" && seg[2] && method === "DELETE") {
-        await client.del(`/v1/answers/prompts/${encodeURIComponent(seg[2])}`, { brand_domain: brand(url) });
+        await client.del("/v1/answers/prompts", { brand_domain: brand(url), ids: seg[2] });
         return ok(res, { id: seg[2], deleted: true });
       }
       if (method === "GET" && pathname === "/api/competitors") return ok(res, await reads.competitors(client, brand(url)));
@@ -149,7 +160,7 @@ export function createApp({ client, mock = false, spend, planner, pollMs = 3000,
         const cls = url.searchParams.get("class");
         return ok(res, await reads.sources(client, brand(url), ["owned", "earned"].includes(cls) ? cls : undefined));
       }
-      if (method === "GET" && pathname === "/api/actions") return ok(res, await reads.actions(client, brand(url)));
+      if (method === "GET" && pathname === "/api/recommendations") return ok(res, await reads.recommendations(client, brand(url)));
       if (seg[1] === "audit" && seg[2] && seg[3] && method === "GET") {
         return ok(res, await reads.auditDetail(client, seg[2] === "crawl" ? "crawl" : "page", seg[3]));
       }

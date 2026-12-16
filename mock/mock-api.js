@@ -6,8 +6,8 @@ import {
   DAY, ENGINES, TIER_MICROS, generateAnswers, generatedPromptTexts, makeAudit, makeIdeas, makeKit, newPrompt, rng, seedState,
 } from "./seed.js";
 
-const PRICE = { prompt: 15_000, kit: 315_000, audit: 200_000, crawl: 30_000, idea: 6_000 };
-const IDEMPOTENT_PATHS = ["/v1/answers/runs", "/v1/actions/page_audit", "/v1/actions/crawl_insights"];
+const PRICE = { keepRow: 160, prompt: 30_000, kit: 315_000, audit: 200_000, crawl: 30_000, idea: 6_000 };
+const IDEMPOTENT_PATHS = ["/v1/answers/runs", "/v1/actions/page_audit", "/v1/actions/crawl_insights", "/v1/answers/prompt_generations"];
 const KIT_FIELDS = [
   "description", "value_offering", "industry", "hq_country_code", "occupation", "business_model", "language", "competitors",
   "ai_topics", "brand_identity", "products_and_services", "target_markets", "customer_segments", "avoid_terms", "engines",
@@ -26,7 +26,7 @@ const dayMs = (s, endOfDay) => (s ? Date.parse(s) + (endOfDay ? DAY - 1 : 0) : n
 export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, seed = true, pollsToFinish = 2, now = () => Date.now() } = {}) {
   const state = {
     balanceMicros, brands: [], kits: new Map(), prompts: [], runs: [], answers: [], transactions: [], audits: [], ideas: [],
-    ideaRuns: [], replay: new Map(), requests: [], billedCalls: 0,
+    ideaRuns: [], generations: [], replay: new Map(), requests: [], billedCalls: 0,
   };
   if (seed) seedState(state, now());
   const rand = rng(77);
@@ -54,11 +54,12 @@ export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, 
   const engineCost = (list) => list.reduce((s, id) => s + TIER_MICROS[ENGINES.find((e) => e.id === id).tier], 0);
 
   function price(item) {
-    if (item.action === "prompts.add") return { unit: PRICE.prompt, cost: PRICE.prompt * (item.quantity ?? 1) };
+    if (item.action === "runs.keep") return { unit: PRICE.keepRow, cost: PRICE.keepRow * (item.quantity ?? 1) };
+    if (item.action === "prompts.generate") return { unit: PRICE.prompt, cost: PRICE.prompt * (item.quantity ?? 1) };
     if (item.action === "brand_kit.enrich") return { unit: PRICE.kit, cost: PRICE.kit * (item.quantity ?? 1) };
     if (item.action === "page_audits.create") return { unit: PRICE.audit, cost: PRICE.audit * (item.quantity ?? 1) };
     if (item.action === "crawl_insights.create") return { unit: PRICE.crawl, cost: PRICE.crawl * (item.quantity ?? 1) };
-    if (item.action === "content_ideas.recommendations") return { unit: PRICE.idea, cost: PRICE.idea * (item.quantity ?? 1) };
+    if (item.action === "recommendations.content.generate") return { unit: PRICE.idea, cost: PRICE.idea * (item.quantity ?? 1) };
     if (item.action === "runs.start") {
       const unit = engineCost(item.engines ?? []);
       return { unit, cost: unit * (item.prompts ?? 0) };
@@ -83,7 +84,8 @@ export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, 
   function metrics(rows) {
     const ranks = rows.map((r) => r.avg_rank).filter((r) => r !== null);
     return {
-      visibility: rows.length ? +(rows.reduce((s, r) => s + r.visibility, 0) / rows.length).toFixed(4) : 0,
+      // A percent from 0 to 100, as the live API sends it (its docs show a fraction, but it does not send one).
+      visibility: rows.length ? +((rows.reduce((s, r) => s + r.visibility, 0) / rows.length) * 100).toFixed(1) : 0,
       avg_rank: ranks.length ? +(ranks.reduce((s, r) => s + r, 0) / ranks.length).toFixed(2) : null,
       citations: rows.reduce((s, r) => s + r.total_citations, 0),
       responses: rows.length,
@@ -181,8 +183,8 @@ export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, 
   on("POST", "/v1/answers/brand_kit/build", ({ body, res }) => {
     const brand = brandOf(body.brand_domain);
     const amount = charge("brand_kit.enrich", 1, PRICE.kit);
+    // Like the real API: the profile is returned, not saved. The caller saves it with PUT.
     const kit = makeKit(brand.brand_domain, brand.name);
-    state.kits.set(brand.brand_domain, kit);
     return {
       cost: amount,
       data: { brand_id: brand.id, step_id: null, cached: false, enriched_at: new Date(now()).toISOString(), ...kit, ai_topics: kit.ai_topics.map((topic) => ({ topic, recommended: true })) },
@@ -190,29 +192,89 @@ export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, 
   });
 
   const promptView = (p) => {
-    const { active, bias, ...rest } = p;
-    return { ...rest, brand_id: state.brands.find((b) => b.brand_domain === p.brand_domain)?.id };
+    const { active, bias, deleted, ...rest } = p;
+    return { ...rest, status: active ? "active" : "inactive", brand_id: state.brands.find((b) => b.brand_domain === p.brand_domain)?.id };
   };
   on("GET", "/v1/answers/prompts", ({ query }) => {
     const brand = brandOf(query.brand_domain);
-    const rows = activePrompts(brand.brand_domain).filter((p) => !query.topic || p.topic === query.topic);
+    const pool = state.prompts.filter((p) => p.brand_domain === brand.brand_domain && !p.deleted);
+    const wanted = query.status === "inactive" ? pool.filter((p) => !p.active) : query.status === "all" ? pool : pool.filter((p) => p.active);
+    const rows = wanted.filter((p) => !query.topic || p.topic === query.topic);
     return { data: rows.map(promptView), page: page(rows.length) };
   });
+  // Prompts the caller wrote: free, and saved inactive unless asked otherwise, like the real API.
   on("POST", "/v1/answers/prompts", ({ body }) => {
     const brand = brandOf(body.brand_domain);
-    const count = Number(body.count);
-    if (!body.topic || !Number.isInteger(count) || count < 1 || count > 20) throw new Fail(400, "INVALID_REQUEST", "topic and a count from 1 to 20 are required.");
-    const existing = activePrompts(brand.brand_domain).filter((p) => p.topic === body.topic).length;
-    const amount = charge("prompts.add", count, PRICE.prompt * count);
-    const added = generatedPromptTexts(body.topic, count, existing).map((text) => newPrompt(brand.brand_domain, body.topic, text, rand));
+    const list = Array.isArray(body.prompts) ? body.prompts : [];
+    if (!list.length) throw new Fail(400, "INVALID_REQUEST", "'prompts' needs at least 1 item on this route. Send at least 1 item in 'prompts'.");
+    const active = body.status === "active";
+    const added = list.map((p) => ({ ...newPrompt(brand.brand_domain, p.topic ?? "", String(p.text ?? ""), rand), active }));
     state.prompts.push(...added);
-    return { cost: amount, data: { brand_domain: brand.brand_domain, brand_id: brand.id, topic: body.topic, added: added.map(promptView) } };
+    return { data: { brand_domain: brand.brand_domain, brand_id: brand.id, prompts: added.map((p) => ({ id: p.id, text: p.text, topic: p.topic, status: active ? "active" : "inactive", created: true })) } };
   });
-  on("DELETE", "/v1/answers/prompts/{id}", ({ params }) => {
-    const p = state.prompts.find((x) => x.id === params[0] && x.active);
-    if (!p) throw new Fail(404, "prompt_not_found", "No prompt has that id.");
-    p.active = false;
-    return { data: { id: p.id, deleted: true } };
+  on("PATCH", "/v1/answers/prompts", ({ body }) => {
+    const brand = brandOf(body.brand_domain);
+    const status = body.status === "active" ? "active" : "inactive";
+    const results = listOf(body.ids).map((id) => {
+      const p = state.prompts.find((x) => x.id === id && x.brand_domain === brand.brand_domain && !x.deleted);
+      if (!p) return { id, ok: false, reason: "not_found" };
+      const from = p.active ? "active" : "inactive";
+      p.active = status === "active";
+      return { id, ok: true, from, to: status };
+    });
+    return { data: { brand_domain: brand.brand_domain, brand_id: brand.id, moved: results.filter((r) => r.ok).length, results } };
+  });
+  on("DELETE", "/v1/answers/prompts", ({ query }) => {
+    const brand = brandOf(query.brand_domain);
+    const results = listOf(query.ids).map((id) => {
+      const p = state.prompts.find((x) => x.id === id && x.brand_domain === brand.brand_domain && !x.deleted);
+      if (!p) return { id, ok: false, reason: "not_found" };
+      p.active = false;
+      p.deleted = true;
+      return { id, ok: true };
+    });
+    return { data: { brand_domain: brand.brand_domain, brand_id: brand.id, deleted: results.filter((r) => r.ok).length, results } };
+  });
+
+  // Prompt generation is a paid background job: start, poll, then save (as inactive) and turn on.
+  on("POST", "/v1/answers/prompt_generations", ({ body }) => {
+    const brand = brandOf(body.brand_domain);
+    const topics = Array.isArray(body.topics) ? body.topics : [];
+    if (!topics.length || topics.length > 5) throw new Fail(400, "INVALID_REQUEST", "'topics' needs 1 to 5 items.");
+    const counts = topics.map((t) => Number(t.count) || 11);
+    const total = counts.reduce((a, b) => a + b, 0);
+    const amount = charge("prompts.generate", total, PRICE.prompt * total);
+    const prompts = topics.flatMap((t, i) => generatedPromptTexts(t.topic, counts[i], 0).map((text) => ({ ...newPrompt(brand.brand_domain, t.topic, text, rand), active: false })));
+    const job = { id: randomUUID(), brand_domain: brand.brand_domain, polls: 0, status: "queued", created_at: new Date(now()).toISOString(), topics, counts, prompts, saved: false };
+    state.generations.push(job);
+    return {
+      status: 202, cost: amount, state: "estimated",
+      data: { id: job.id, generation_id: job.id, status: "queued", status_url: `/v1/answers/prompt_generations/${job.id}`, brand_domain: brand.brand_domain, billed: { prompts: total, topics: topics.length }, topics: topics.length },
+    };
+  });
+  const generationOf = (id) => {
+    const job = state.generations.find((g) => g.id === id);
+    if (!job) throw new Fail(404, "generation_not_found", "No prompt generation has that id.");
+    return job;
+  };
+  on("GET", "/v1/answers/prompt_generations/{id}", ({ params }) => {
+    const job = generationOf(params[0]);
+    touch(job);
+    const done = job.status === "succeeded";
+    return {
+      data: {
+        brand_domain: job.brand_domain, id: job.id, status: job.status,
+        topics: job.topics.map((t, i) => ({ topic: t.topic, status: done ? "completed" : "running", count: job.counts[i], refunded: false })),
+        prompts: done ? job.prompts.map(promptView) : [],
+      },
+    };
+  });
+  on("POST", "/v1/answers/prompt_generations/{id}/save", ({ params }) => {
+    const job = generationOf(params[0]);
+    if (job.status !== "succeeded") throw new Fail(409, "generation_not_ready", "The generation has not finished.");
+    if (!job.saved) state.prompts.push(...job.prompts);
+    job.saved = true;
+    return { data: { brand_domain: job.brand_domain, saved: job.prompts.length, results: job.prompts.map((p) => ({ id: p.id, result: "saved" })) } };
   });
   on("PUT", "/v1/answers/prompts/track", ({ body }) => ({ data: { tracked: listOf(body.ids).length } }));
   on("GET", "/v1/answers/prompts/{id}/answers", ({ params, query }) => {
@@ -340,7 +402,9 @@ export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, 
     return { status: 202, cost: amount, state: "estimated", data: { id: audit.id, status: "queued", status_url: `/v1/actions/${path}/${audit.id}`, brand_domain: brand.brand_domain } };
   };
   const listAudits = (kind) => ({ query }) => {
-    const rows = state.audits.filter((a) => a.kind === kind && (!query.domain || a.domain === query.domain)).reverse();
+    // Like the real API: the brand is `brand_domain`, and `domain` is refused.
+    if (query.domain !== undefined) throw new Fail(400, "INVALID_PARAMETER", "The parameter 'domain' is not accepted. Use 'brand_domain' for the brand's website. Rename the 'domain' parameter to 'brand_domain' and send the request again.");
+    const rows = state.audits.filter((a) => a.kind === kind && (!query.brand_domain || a.domain === query.brand_domain)).reverse();
     return { data: rows.map((a) => auditView(a, false)), page: page(rows.length) };
   };
   const getAudit = (kind) => ({ params }) => {
@@ -356,9 +420,27 @@ export function createMockApi({ apiKey = "mock-key", balanceMicros = 4_200_000, 
   on("GET", "/v1/actions/crawl_insights", listAudits("crawl"));
   on("GET", "/v1/actions/crawl_insights/{id}", getAudit("crawl"));
 
+  // Keeping a run's answers is paid per row, and content ideas are built only from kept answers.
+  on("PUT", "/v1/answers/runs/{id}/save_results", ({ params, body }) => {
+    const run = state.runs.find((r) => r.id === params[0]);
+    if (!run) throw new Fail(404, "run_not_found", "No run has that id.");
+    if (![30, 60, 90].includes(body.keep_days)) throw new Fail(400, "INVALID_REQUEST", "'keep_days' must be 30, 60 or 90.");
+    const rows = run.total ?? 0;
+    const amount = run.kept ? 0 : charge("runs.keep", rows, PRICE.keepRow * rows);
+    const already = Boolean(run.kept);
+    run.kept = true;
+    return { cost: amount, data: { brand_domain: run.brand_domain, keep_days: body.keep_days, kept: already ? 0 : rows, already_kept: already ? rows : 0, charged_usd: (amount / 1_000_000).toFixed(6) } };
+  });
   on("POST", "/v1/actions/content_ideas/recommendations", ({ body }) => {
     const brand = brandOf(body.brand_domain);
-    const amount = charge("content_ideas.recommendations", 10, PRICE.idea * 10);
+    // Like the live API, which refuses the call without a count of on-site and of earned recommendations.
+    if (!state.runs.some((r) => r.brand_domain === brand.brand_domain && r.kept)) {
+      throw new Fail(409, "ANSWERS_NOT_KEPT", "content recommendations are built from saved answers; save the answers of your run first (keep_run), then generate them. Save the answers of a run first, then generate the recommendations.");
+    }
+    for (const field of ["onsite_count", "earned_count"]) {
+      if (!Number.isInteger(body[field])) throw new Fail(400, "INVALID_REQUEST", `'${field}' is required: say how many you want. Correct what the message names (the field is also in param when there is one), and send the request again.`);
+    }
+    const amount = charge("recommendations.content.generate", 10, PRICE.idea * 10);
     const job = { id: randomUUID(), brand_domain: brand.brand_domain, polls: 0, status: "queued", created_at: new Date(now()).toISOString() };
     state.ideaRuns.push(job);
     return { status: 202, cost: amount, state: "estimated", data: { id: job.id, status: "queued", status_url: `/v1/actions/content_ideas/status?run_id=${job.id}`, brand_domain: brand.brand_domain } };

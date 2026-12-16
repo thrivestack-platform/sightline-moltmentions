@@ -8,6 +8,8 @@
   "engines": { "node": ">=20.12" },
   "scripts": {
     "start": "node server.js",
+    "live": "node --watch server.js",
+    "live:demo": "node --watch server.js --mock",
     "demo": "node server.js --mock",
     "demo:new": "node server.js --mock --empty",
     "test": "node --test test/"

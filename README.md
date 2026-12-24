@@ -1,350 +1,179 @@
 # Sightline
 
-Sightline is a sample SaaS product that shows marketing teams how AI engines talk about their brand. It is a made-up company. Its job is to prove that a complete, working product can be built on the MoltMentions API alone.
+Sightline is a sample SaaS product that shows marketing teams how AI engines talk about their brand. It is a made-up company. It exists to show how a whole product can be built on the MoltMentions API.
 
-The app is built and runs end to end. To try it with no key and no cost, run `npm run demo` and open http://127.0.0.1:3100. The sketches below are the original plan, and the real screens differ in small ways (see "Status" at the end).
+To try it with no key and no cost, run `npm run demo` and open http://127.0.0.1:3100.
 
 ## What a user can do
 
-1. Set up their brand in about two minutes.
+1. Set up their brand.
 2. See where AI engines mention them, who gets cited instead, and how that changes over time.
 3. Add and remove the prompts their buyers would ask.
-4. Re-run the check whenever they want, always seeing the price first.
+4. Run the check again when they want, seeing the price first.
 5. Get a list of pages and content to fix.
 
 ## How it is put together
 
-- **MoltMentions is the whole backend.** Brands, prompts, answers, metrics, audits and balance all come from the API. Sightline keeps no data of its own.
-- **One dedicated MoltMentions account** is created only for this product. Its API key sits in a `.env` file on the server. `.env` is never committed to git and never sent to the browser, so nobody using the app can see it.
-- **Nothing is spent without a yes.** Before any paid action the app shows the price, and runs only after the user confirms that exact amount.
-- **Demo mode.** `npm run demo` runs the whole app on a fake API, free and with no key.
+The browser talks only to the Sightline server. The server holds the API key and calls MoltMentions.
 
-## The whole journey
+```mermaid
+flowchart LR
+    B["Browser<br/>Sightline screens"] --> S["Sightline server<br/>holds the API key"]
+    S --> M["MoltMentions API<br/>brands, prompts, runs,<br/>reports, balance"]
+    S --> L["Google favicon service<br/>brand logos only"]
+    S -. "npm run demo" .-> F["Fake API<br/>example data, no cost"]
+```
 
-```text
-   Open Sightline
-         |
-         v
-  +---------------+   + Create brand    +-----------------------+
-  | Choose a brand| ------------------> |      Onboarding       |
-  | (always first)|                     |  (4 short screens)    |
-  +---------------+                     +-----------+-----------+
-         | open a brand                             |
-         |                                          |
-         v                                          v
-  +-------------------------------------------------------------+
-  |                          THE APP                            |
-  |  Overview  Prompts  Runs  Competitors  Sources  Recommend. ...|
-  +----+-----------+----------+-----------------------+---------+
-       |           |          |                       |
-       |           |          v                       v
-       |           |   Start a new check      Audit a page /
-       |           |   (see price, confirm)   get content ideas
-       |           v                          (see price, confirm)
-       |     Add / remove prompts
-       v
-  Watch visibility change over time
+Brands, prompts, answers, figures, audits and balance come from MoltMentions, and Sightline keeps no database. It uses one MoltMentions account made for this product. That account's API key sits in `.env` on the server, which is not committed to git and not sent to the browser. Demo mode runs the whole app on the fake API.
+
+## The journey through the app
+
+```mermaid
+flowchart TD
+    A([Open Sightline]) --> Q{Any brands yet?}
+    Q -- No --> O[Onboarding]
+    Q -- Yes --> P[Brand picker]
+    P -- "Create brand" --> O
+    P -- "Open a brand" --> D[Brand dashboard]
+    O --> D
+    D --> R["AI visibility report<br/>see where the brand stands"]
+    D --> X["Recommended actions<br/>see what to fix"]
+    R -- "Run a new check" --> C[["Confirm the price"]]
+    X -- "Audit, scan or ask for ideas" --> C
+    C --> N[New results on the screen]
 ```
 
 ## Onboarding
 
-Four screens. One decision each. A progress bar at the top, Back on every screen after the first. If someone leaves halfway, they pick up where they stopped.
+Four screens. Green boxes are free. Orange boxes show a price first and spend only after a yes. If someone leaves halfway, onboarding picks up at the first step that is not done.
 
-```text
-  You  ->  Your brand  ->  Your market  ->  First check  ->  Overview
-  (1)        (2)             (3)              (4)
+```mermaid
+flowchart TD
+    S1["1. You<br/>name, role, website<br/><i>creates the brand</i>"]
+    S2["2. Your brand<br/>market and language<br/><i>reads the website, builds the brand kit</i>"]
+    S3["3. Your market<br/>keep or change competitors and topics<br/><i>saves the brand kit</i>"]
+    S4A["4a. First check: write prompts<br/><i>writes, saves and turns them on</i>"]
+    S4B["4b. First check: ask the engines<br/><i>runs the prompts</i>"]
+    OV([Overview])
+
+    S1 --> S2 --> S3 --> S4A --> S4B --> OV
+
+    classDef free fill:#e6f4ea,stroke:#2e7d32,color:#10240f
+    classDef paid fill:#fdecd8,stroke:#d2691e,color:#2b1503
+    class S1,S3 free
+    class S2,S4A,S4B paid
 ```
 
-### 1. You
-
-```text
-+--------------------------------------------------------+
-|  Sightline                          [====----------]   |
-|                                                        |
-|  Welcome. Let's find out what AI says about you.       |
-|                                                        |
-|  Your name        [ Priya Shah                     ]   |
-|  Your role        [ Head of Marketing           v  ]   |
-|  Company website  [ acme.com                       ]   |
-|                                                        |
-|                                  [ Continue ]          |
-+--------------------------------------------------------+
-```
-
-### 2. Your brand
-
-Sightline reads the website and shows what it understood. The user corrects anything wrong.
-
-```text
-+--------------------------------------------------------+
-|  Sightline                          [========------]   |
-|                                                        |
-|  Is this your company?                                 |
-|                                                        |
-|  Acme  -  invoicing software for small agencies        |
-|  Market  [ United States v ]   Language [ English v ]  |
-|                                                        |
-|  This step costs $0.0420. Your balance: $4.81          |
-|                                                        |
-|  [ Back ]                    [ Yes, spend $0.0420 ]    |
-+--------------------------------------------------------+
-```
-
-### 3. Your market
-
-Sightline suggests who the buyers are, who the competitors are and which topics matter. The user ticks what to keep.
-
-```text
-+--------------------------------------------------------+
-|  Sightline                          [===========---]   |
-|                                                        |
-|  Who do you compete with?                              |
-|  [x] FreshBooks   [x] Harvest   [ ] Wave   [x] Bonsai  |
-|                                                        |
-|  Which topics should we ask about?                     |
-|  [x] best invoicing software                           |
-|  [x] invoicing for freelancers                         |
-|  [ ] late payment reminders                            |
-|                                                        |
-|  [ Back ]                              [ Continue ]    |
-+--------------------------------------------------------+
-```
-
-### 4. First check
-
-```text
-+--------------------------------------------------------+
-|  Sightline                          [==============]   |
-|                                                        |
-|  Run your first check                                  |
-|                                                        |
-|  Engines   [x] ChatGPT   [ ] Gemini   [ ] Others...    |
-|                                                        |
-|  Write 10 prompts ............................ $0.1500 |
-|  Ask them on ChatGPT ......................... $0.0300 |
-|  --------------------------------------------------    |
-|  Total ....................................... $0.1800 |
-|  Balance ...................................... $4.77  |
-|                                                        |
-|  [ Back ]                       [ Run it, spend $0.18 ]|
-+--------------------------------------------------------+
-```
-
-Then a progress screen ("Writing prompts", "Asking ChatGPT", "Reading answers") and the Overview opens when the results are in.
+Step 4 asks for two separate yeses, one to write the prompts and one to run them. A brand that already has prompts goes straight to the run.
 
 ## Paying for things
 
-Every paid action in the app follows the same path, so users always know what they will spend.
+Every paid action follows the same path, so users know what they will spend before they spend it.
 
-```text
-  User clicks "Run a check"
-            |
-            v
-  App asks the API for the price      (free)
-            |
-            v
-  Shows each line + total + balance
-            |
-     +------+--------------------+
-     | balance too low?          |
-     v yes                       v no
-  "Not enough credit.        [ Run it, spend $X ]
-   Pick fewer engines."              |
-                                     v
-                          User confirms that amount
-                                     |
-                                     v
-                          App runs it (charged once,
-                          even if the user clicks twice)
-                                     |
-                                     v
-                          Shows what was billed
-                          and the new balance
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant S as Sightline server
+    participant M as MoltMentions API
+
+    U->>S: Click a paid button
+    S->>M: Ask for the price (free)
+    M-->>S: Lines, total, balance
+    S-->>U: Show the price in the page
+
+    alt Balance or daily limit is too low
+        S-->>U: Explain why it cannot run
+    else User confirms that exact amount
+        U->>S: Run it
+        S->>S: Check the amount, the daily limit, no other job running
+        S->>M: Start the work with an idempotency key
+        loop Until finished
+            U->>S: How far is it?
+        end
+        S-->>U: Result and what was billed
+    end
 ```
 
-## The app
+A quoted price is kept for 15 minutes and can be used once.
 
-The app always opens on a brand picker that lists your brands, with a "+ Create brand" button that goes through onboarding. Opening a brand shows its dashboard: left menu, an "All brands" link and the brand name at the top, balance in the corner.
+## The screens
 
-```text
-+----------+-------------------------------------------------------+
-| Sightline|  Acme  v                           Balance $4.77  (o) |
-|          +-------------------------------------------------------+
-| Overview |                                                       |
-| Prompts  |   (page content, see below)                           |
-| Runs     |                                                       |
-| Competit.|                                                       |
-| Sources  |                                                       |
-| Brand kit|                                                       |
-| Recommend|                                                       |
-| Spend    |                                                       |
-| Settings |                                                       |
-+----------+-------------------------------------------------------+
+The app always opens on the brand picker. Inside a brand, the left menu has two groups.
+
+```mermaid
+flowchart LR
+    D[Brand dashboard] --> R[AI visibility report]
+    D --> A[Recommended actions]
+    R --> R1["Overview, Topics, AI Engines"]
+    R --> R2["Prompts, Runs"]
+    R --> R3["Competitors, Sources"]
+    R --> R4["Brand kit, Spend, Settings"]
+    A --> A0[Overview]
+    A --> A1["Technical: Crawl insights,<br/>Entity signals, Content and SEO"]
+    A --> A2["Content: Owned, Earned"]
 ```
 
-The look is the MoltMentions report template's own, taken from the two templates in the documentation repo (`report-template/`): the dotted top bar with the big serif title, the rounded side menu with icons that collapses to a strip, the score gauge, metric tiles, mono tags, sticky-header tables and orange bars, and, for Recommendations, the recommendations template's expandable rows, chevron stage bar and copy boxes. The results pages are the live version of those report tabs. Sightline adds only what a report does not need: forms, buttons, inline price panels and toasts.
+| Screen | What the user does | MoltMentions API area |
+|---|---|---|
+| Overview | Sees the headline figures, the trend, engines, competitors and topics | Analytics, Runs |
+| Topics, AI Engines | Compares the brand by topic or by engine | Analytics |
+| Prompts | Adds or removes prompts and reads each engine's answer | Prompts, Analytics |
+| Runs | Sees the latest check and past costs, starts a new one | Runs, Wallet |
+| Competitors | Sees who is named instead, edits the tracked list | Analytics, Brand kit |
+| Sources | Sees which domains and pages get cited | Analytics |
+| Brand kit | Reads and edits the saved brand profile | Brand kit |
+| Recommended actions | Audits a page, scans the site, asks for content ideas | Page audit, Crawl insights, Content ideas |
+| Spend | Sees the balance, charges and usage | Wallet |
+| Settings | Adds, renames or archives a brand, sets the theme | Brands |
 
-The three fonts (Libre Franklin, Source Serif 4, IBM Plex Mono) load from Google Fonts, as in the templates, so the server's content security policy allows `fonts.googleapis.com` and `fonts.gstatic.com` and nothing else outside the app. Without them the pages fall back to system fonts.
+The API has no call to edit a prompt or move it to another topic, so Sightline offers neither. It takes the history of past checks from the billing records. The trend chart makes one call per week.
 
-Brand logos on the brand picker are the one lookup that does not go through the MoltMentions API, because the public API has no logo endpoint. Sightline's server fetches each brand's favicon from Google's favicon service (`t1.gstatic.com/faviconV2`, the same source the MoltMentions MCP `get_brand_logos` tool uses), keeps it for 24 hours and serves it to the page from `/api/logo?domain=...`. Only the brand's public domain is sent. Nothing is fetched for anything that is not a plain public domain, and when the lookup fails the picker shows the brand's initial instead. Demo mode makes the same lookup.
+Prices appear in a panel inside the page.
 
-### Overview
+## Look
 
-```text
-+--------------------------------------------------------------+
-|  Overview                                [ Run a new check ] |
-|                                                              |
-|  Visibility    Avg position    Share of voice    Citations   |
-|    42%  +6       2.4  -0.3        18%  +2          31  +9   |
-|                                                              |
-|  Visibility over time                                        |
-|   60|                                      ____/ ChatGPT     |
-|   40|              ____/\____/\___/------                     |
-|   20|  ___/\______/                          Gemini          |
-|     +---------------------------------------------------     |
-|      Oct       Nov                  Dec                      |
-|                                                              |
-|  Where you lose                                              |
-|   "best invoicing software"            FreshBooks wins       |
-|   "invoicing for freelancers"          Harvest wins          |
-+--------------------------------------------------------------+
-```
+The look follows the MoltMentions report templates: the dotted top bar with the serif title, the side menu with icons, the score gauge, metric tiles, mono tags, sticky-header tables and orange bars. Recommended actions uses the recommendations template's expandable rows and copy boxes.
 
-### Prompts
+The three fonts (Libre Franklin, Source Serif 4, IBM Plex Mono) load from Google Fonts, so the server's content security policy allows `fonts.googleapis.com` and `fonts.gstatic.com`. Without them the pages use system fonts.
 
-The place where users add and remove what is asked. (The MoltMentions API has no call to edit a prompt or move it to another topic, so Sightline does not offer either.)
-
-```text
-+--------------------------------------------------------------+
-|  Prompts                               [ + Add prompts ]      |
-|                                                              |
-|  Topic: best invoicing software (6)                          |
-|  +---------------------------------------+---------+------+ |
-|  | Prompt                                | Mention | Row  | |
-|  +---------------------------------------+---------+------+ |
-|  | What is the best invoicing tool...    |   3/4   | ...  | |
-|  | Which invoicing app is cheapest...    |   1/4   | ...  | |
-|  | Invoicing software for agencies...    |   0/4   | ...  | |
-|  +---------------------------------------+---------+------+ |
-|                                                              |
-|  Click a prompt to read every engine's answer and sources.   |
-+--------------------------------------------------------------+
-```
-
-Each row: read the answers, or remove the prompt.
-
-### Runs
-
-```text
-+--------------------------------------------------------------+
-|  Runs                                      [ Start a check ] |
-|                                                              |
-|  14 Dec   ChatGPT, Gemini     30 prompts    billed $0.2700   |
-|  07 Dec   ChatGPT, Gemini     30 prompts    billed $0.2700   |
-|  30 Nov   ChatGPT             24 prompts    billed $0.0720   |
-|                                                              |
-|  Running now:  ChatGPT [=========-] 27/30   Gemini [====---] |
-+--------------------------------------------------------------+
-```
-
-### Sources
-
-```text
-+--------------------------------------------------------------+
-|  Sources            [ All ] [ Review sites ] [ Your pages ]  |
-|                                                              |
-|  Domain           Type           Cited      Your pages       |
-|  g2.com           review site     48          -              |
-|  capterra.com     review site     41          -              |
-|  acme.com         your site       12          5 pages        |
-|  reddit.com       community       9           -              |
-+--------------------------------------------------------------+
-```
-
-### Recommendations (what to fix and publish)
-
-Recommendations is a parent in the left menu. It expands and collapses, and it remembers which. Its pages are drawn like the MoltMentions recommendations report: expandable rows with a priority tag, who should act, and a prompt to copy and hand to an AI agent.
-
-```text
- Recommendations  ^
-   Overview                 stages, who fixes what, what has not been run yet
-   TECHNICAL
-     Crawl insights     3   can AI crawlers read the site
-     Entity signals     0   schema and entity signals
-     Content and SEO    3   how the audited pages are written
-   CONTENT
-     Owned              3   pages to publish on your site
-     Earned             3   placements on other sites AI cites
-
-  HIGH  robots txt allows ai crawlers     engineering   FAIL   +
-        Fix on:          Whole site
-        What it checks / Why fix it / How to fix (code, Copy)
-        Hand it to your agent  [ Copy ]
-```
-
-When a part has not been run, the page shows a dashed "Next step" panel with the button. Audit a page, Scan my site and Content ideas are always at the top of the page, and each shows its exact price in a panel inside the page first.
-
-### Other pages, in short
-
-| Page | What the user does |
-|---|---|
-| Competitors | See who is mentioned next to or instead of them. Add or remove a competitor. |
-| Brand kit | Read and edit the saved profile: buyers, personas, topics, market, language. |
-| Spend | See the balance, every charge and a link to top up. |
-| Settings | Switch or archive a brand, theme, sign out. |
-
-## Which API powers which page
-
-| Page | MoltMentions API area |
-|---|---|
-| Onboarding | Brands, Brand kit, Prompts, Runs, Wallet estimate |
-| Overview | Analytics (AI visibility), Runs |
-| Prompts | Prompts, Topics, per-prompt answers |
-| Runs | Runs, Wallet estimate |
-| Competitors, Brand kit | Brand kit |
-| Sources | Analytics (cited domains, cited pages) |
-| Recommendations | Page audit, Crawl insights, Content ideas |
-| Spend | Wallet balance, transactions, usage |
-| Settings | Brands |
+Brand logos are the one lookup that does not go through the MoltMentions API, because the public API has no logo endpoint. The server fetches each brand's favicon from Google's favicon service (`t1.gstatic.com/faviconV2`), keeps it for 24 hours and serves it from `/api/logo?domain=...`. Only the brand's public domain is sent. If the lookup fails, the brand's initial is shown. Demo mode makes the same lookup.
 
 ## Keeping the balance safe
 
-Because the whole product runs on one dedicated account, the balance is shared by everyone who uses it. So:
+The whole product runs on one account, so everyone who uses it shares the balance.
 
 - Every paid action needs the user to confirm the price.
-- A daily spend limit stops the app from spending more than a set amount (default $5, set in `.env`).
-- A public copy on a subdomain can run in demo mode only, so nobody spends real credit.
+- A daily limit stops the app from spending more than a set amount (default $5, `DAILY_SPEND_CAP_USD` in `.env`).
+- The app has no sign-in, so the live version listens only on your own computer. A public copy should run in demo mode.
 
 ## Setup
 
-Needs Node 20.12 or newer. There is nothing to install: the app has no dependencies. Run `npm test` to check it.
+Needs Node 20.12 or newer. There is nothing to install, because the app has no dependencies. Run `npm test` to check it.
 
-```text
-1. Create a MoltMentions account just for Sightline and add some credit.
+1. Create a MoltMentions account for Sightline and add some credit.
 2. Create an API key in its dashboard.
-3. Copy .env.example to .env and put the key in it.   (.env is git-ignored)
-4. npm start        or        npm run demo   (no key, no cost, example brand)
-   npm run demo:new   (no key, no cost, starts at onboarding with an empty account)
-   npm run live       (same as start, and restarts itself when you change a file)
-   npm run live:demo  (same as demo, and restarts itself when you change a file)
-```
+3. Copy `.env.example` to `.env` and put the key in it. `.env` is git-ignored.
+4. Start it with one of these:
+
+| Command | What it does |
+|---|---|
+| `npm start` | Live app, uses your key |
+| `npm run demo` | Fake API, example brand, no key, no cost |
+| `npm run demo:new` | Fake API with an empty account, starts at onboarding |
+| `npm run live` | Like `start`, restarts when a file changes |
+| `npm run live:demo` | Like `demo`, restarts when a file changes |
 
 ## Status
 
-All nine pages and the four onboarding screens are built and run end to end against the built-in fake API. `npm test` runs 13 server tests. The pages were also checked in a browser at desktop, tablet and phone widths, in dark and light.
+All the screens above and the four onboarding screens run end to end against the fake API.
 
-The real screens differ from the sketches above in a few ways:
+### Known gap for live use
 
-- The price of each paid action appears in a panel inside the page, never in a popup. Nothing in the app opens an overlay.
-- The Runs page shows the latest check plus what past checks cost. The API has no list of runs, so history comes from billing records.
-- The trend chart makes one API call per week, because the API has no time series.
-- Onboarding builds the full brand profile in one paid step.
-- The Prompts page can add and remove prompts. The API has no call to edit a prompt or move it to another topic.
+The figures on Overview, Topics, AI Engines, Prompts, Competitors and Sources come from four older analytics calls (`/v1/analytics/ai_visibility`, `/v1/analytics/visibility/by_prompt`, `/v1/analytics/cited_domains`, `/v1/analytics/cited_pages`) that MoltMentions has replaced with answer analytics reports. These figures work in demo mode. Do not rely on them with a live key until Sightline is moved to the reports.
 
-Things to know when you build on it:
+### When you build on it
 
-- **Engine list.** It is kept in one file, `lib/plans.js`, and not read from the API. Edit it there if the supported engines change.
-- **Content ideas price.** That quote uses the action name `content_ideas.recommendations`. If the quote is refused, check the name in `lib/plans.js` against the API reference.
-- **No sign-in.** The live app listens only on your own computer. A public copy should run in demo mode only.
+- The engine list is kept in `lib/plans.js`. The app does not read it from the API.
+- The content ideas price covers keeping the latest run's answers and writing the recommendations. The action names are in `lib/plans.js`.
 
 Out of scope for version 1: teams and roles, payments inside Sightline, scheduled runs, email reports, white-label.

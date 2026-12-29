@@ -418,7 +418,8 @@ var ADS=[];
 var LOGOS={};
 /* REPORT DATA END */
 (function(){
-/* intake: every text from the data block is made safe once, here, before anything is drawn */
+/* intake: every text from the data block is made safe once, here, before anything is drawn. A value read back
+   from a data- attribute is decoded by the browser, so it goes through esc() again before it is used */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const clean=v=>typeof v==='string'?esc(v):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,clean(x)])):v;
 const arr=v=>Array.isArray(v)?v:[], obj=v=>v&&typeof v==='object'?v:{};
@@ -561,13 +562,13 @@ $('#dclose').onclick=$('#dbg').onclick=shut;$('#dprev').onclick=()=>{at--;drawer
 
 document.addEventListener('click',e=>{const t=e.target.closest('[data-ad],[data-go],[data-brand],[data-fb],[data-fp],[data-clear],[data-view],[data-b],[data-q],[data-t]');if(!t||t.closest('#drawer'))return;const d=t.dataset;
  if(d.ad!==undefined)return openAd(d.ad,t);
- if(d.brand){F.b=new Set([d.brand]);F.p=new Set(pk);return go('brand')}
+ if(d.brand){F.b=new Set([esc(d.brand)]);F.p=new Set(pk);return go('brand')}
  if(d.go){if(t.closest('#side-nav')&&page==='brand')F.b=new Set(bk);return go(d.go)}
- if(d.b){F.b=new Set([d.b]);F.p=new Set([d.p]);return go('ads')}
+ if(d.b){F.b=new Set([esc(d.b)]);F.p=new Set([d.p]);return go('ads')}
  if(d.q!==undefined){F.b=new Set(bk);F.q=t.textContent;return go('ads')}
  if(d.t){F.b=new Set(bk);F.t=esc(d.t);return go('ads')}
  if(d.view){view=d.view;return body()}
- if(d.fb){F.b=tog(F.b,bk,d.fb);return refocus(`[data-fb="${CSS.escape(d.fb)}"]`)}
+ if(d.fb){F.b=tog(F.b,bk,d.fb==='*'?'*':esc(d.fb));return refocus(`[data-fb="${CSS.escape(d.fb)}"]`)}
  if(d.fp){F.p=tog(F.p,pk,d.fp);return refocus(`[data-fp="${CSS.escape(d.fp)}"]`)}
  if('clear'in d){const keep=page==='brand'&&F.b;reset();if(keep)F.b=keep;render()}});
 document.addEventListener('input',e=>{const i=e.target.id,v=e.target.value;if(i==='q'){F.q=v;if(v&&!['ads','brand'].includes(page)){page='ads';side()}sum();body()}else if(i==='ft'||i==='ff'){F[i==='ft'?'t':'f']=esc(v);sum();body()}else if(i==='sort'){F.s=v;body()}});

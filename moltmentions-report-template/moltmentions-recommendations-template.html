@@ -60,7 +60,7 @@ footer { margin-top:40px; padding-top:16px; border-top:1px solid var(--rule); fo
 @media (max-width:820px) { .shell { grid-template-columns:minmax(0,1fr); gap:16px } .side { position:static; flex-direction:row; overflow-x:auto; border-bottom:1px solid var(--rule); gap:4px } .side button { width:auto; flex:none; border-left:0; border-bottom:2px solid transparent; border-radius:6px 6px 0 0; white-space:nowrap } .side button[aria-selected="true"] { border-bottom-color:var(--orange) } .nl { flex:none } h2 { font-size:24px } .ep td:nth-child(2) { white-space:normal } }
 @media (prefers-reduced-motion:no-preference) { .ov,.item summary,.side button { transition:background .15s, border-color .15s } }
 
-:root { --s1:#475569; --s2:#6D28D9; --s3:#0369A1; --s4:#047857; --s5:#B45309 }
+:root { --s1:#475569; --s2:#6D28D9; --s3:#0369A1; --s4:#047857; --s5:#B45309; --s6:#BE185D }
 body { background:var(--frame) }
 .page { max-width:1320px }
 .cover { position:relative; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px 32px; padding:34px 4px 26px }
@@ -116,7 +116,7 @@ th { font:600 12px var(--mono); letter-spacing:.02em } .blk h4 { font:600 12px v
 .stcap { font:600 12px var(--mono); letter-spacing:.02em } .eyebrow { color:var(--eyebrow); letter-spacing:.02em; font-weight:500 }
 .tag,.st { text-transform:lowercase } .tag::first-letter,.st::first-letter { text-transform:uppercase }
 .tag.high { background:var(--tag); color:#fff }
-.st.pass { border-color:var(--good); color:var(--good) }
+.st.pass { border-color:var(--good); color:var(--good) } .st.na::first-letter { text-transform:none }
 .chip { font:600 12px var(--mono) }
 .card,.ov,.item,.score,.pg-card,.kv div,.pg-win,.pg-hero,.pg-cta,.side,main { box-shadow:var(--shadow) }
 .card,.score,.side,main { border-radius:18px }
@@ -157,10 +157,7 @@ h1,h2,h3 { line-height:1.15 } h2 { font-size:22px } .pane > h2 { font-size:28px;
 .cov-p { max-width:68ch; color:var(--body); margin:0 }
 .pane-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px 28px; align-items:start; margin-bottom:6px } .pane-head .srcline { margin-bottom:6px }
 .pane-head h2 { font-size:36px; margin-bottom:6px } .pane-head .bar-row { margin:12px 0 0 }
-.scorebox { display:flex; align-items:center; gap:20px; min-width:320px; background:var(--card); border:1px solid var(--rule); border-radius:14px; padding:16px 24px; box-shadow:var(--shadow) }
-.scorebox .sv { font:500 46px/1 var(--serif); color:var(--ink) } .scorebox .sv small { font:400 14px var(--sans); color:var(--muted); margin-left:2px } .scorebox .sb { flex:1; min-width:0 } .scorebox .sl { font-weight:600; color:var(--ink) } .scorebox .sn { font-size:12.5px; color:var(--muted) }
-.sbar { display:block; height:6px; border-radius:3px; background:var(--rule); margin-top:8px; overflow:hidden } .sbar i { display:block; height:100% }
-@media (max-width:820px) { .pane-head { grid-template-columns:minmax(0,1fr) } .scorebox { min-width:0 } }
+@media (max-width:820px) { .pane-head { grid-template-columns:minmax(0,1fr) } }
 .rail,.shell[data-collapsed="false"] .rail { width:216px } .shell[data-collapsed="true"] .rail { width:64px }
 @media (max-width:820px) { .rail,.shell[data-collapsed] .rail { width:auto; min-width:0 } .side { max-width:100% } }
 @media (max-width:820px) { .rail,.shell[data-collapsed] .rail { width:auto; min-width:0 } .side { align-self:stretch; max-width:100% } }
@@ -272,17 +269,16 @@ th.sortable{user-select:none}th.sortable::after{content:" \2195";color:var(--mut
 // LOGO    the brand's logo as 'data:image/png;base64,...' from get_brand_logos. Leave '' when it has none.
 // DATE    the audit date as text, from actions_audit (completed_at).
 // AUDIT   {status, finished, pages, scores}. status and finished come from actions_audit, pages says what was audited
-//         (for example '1 (homepage)'), scores is [[label, value, note]] read from actions_audit (its score summary). For a page audit or
-//         Crawl Insights alone, pages is the page address and scores holds the score, the passed, warned and failed counts and the
-//         tech stack, as the tool returned them (never counted by hand). Leave [] when none.
-// CHECKS  one object per check of actions_audit_fixes, actions_crawl_insight or actions_page_audit (all three return checks in
-//         the same shape; use the ones you ran), in the order the tools return them:
-//         {g: 'crawl' | 'entity' | 'seo', t: check_name, p: priority, s: status (PASS, WARN or FAIL), what: what_this_checks,
-//          why: why_fix_it, code: fix_code, url: fix_url, pu: page_url, pl: page_label, lock: true when locked,
-//          own: owner, the tool's own value for who should fix it (for example 'Web Developer'; never invent one, leave it empty when the tool gave none), where: SUGGESTED where in the site to change it}
-//         g is 'entity' when phase_id is entity, 'seo' when phase_id is content, 'crawl' for a site-wide crawl check (every check
-//         of actions_crawl_insight). A page audit alone has no 'crawl' checks, so the Crawl page stays hidden.
-//         The Crawl page and its menu item show only when at least one check has g 'crawl'.
+//         (for example '1 (homepage)'), scores is [[label, value, note]] read from actions_audit (its score summary). For a site or
+//         page audit, or one check, pages is the page address and scores holds one row per result: the score and the passed, warned
+//         and failed counts, as the tool returned them (never counted by hand). Leave [] when none.
+// CHECKS  one object per check of actions_recommendation (or actions_audit_fixes for an earlier full audit), in the order returned:
+//         {g: the check's section, t: check_name, p: priority, s: status (PASS, WARN, FAIL or NA), reason: why it is NA,
+//          what: what_this_checks, problem, seen: evidence, why: why_fix_it, how: how_to_apply, code: fix_code, url: fix_url,
+//          pu: page_url, pl: page name (both empty for Technical accessibility), lock: true when locked,
+//          own: owner, the tool's own value for who should fix it (never invent one, leave it empty when the tool gave none)}
+//         g is Technical accessibility, SEO discoverability, Entity structuring or Answer-ready content. A bucket with no
+//         checks shows as locked, with a prompt to run it.
 // RECS    one object per item of actions_content_ideas, in the order the tool returns them:
 //         {k: 'owned' when channel_type is onsite, 'earned' when it is earned, t: title, topic, p: priority, pr: priority_reason,
 //          ch: channel, role, ct: content_type, ev: evidence_type, pid: prompt_id,
@@ -292,7 +288,7 @@ th.sortable{user-select:none}th.sortable::after{content:" \2195";color:var(--mut
 //          brief actions_content_ideas_outline_create returned for that item (schema from its schema_types); the page labels it a suggested outline}
 // CITES   cited pages per owned recommendation, keyed by its prompt_id: {pid: [[title, domain, url], ...]}, at most 5 each, from
 //         answers_prompt_answers (the citations of its answers). Leave {} when you did not read them: the block is then hidden.
-// TOPSRC  the most-cited sites of the run, from analytics_cited_domains: [[domain, citations, type]], at most 8. type is 'Competitor' for a rival.
+// TOPSRC  the most-cited sites of the run, from the cited_domains of analytics_cited_domains: [[domain, citations, type]], at most 8. type is 'Competitor' for a rival.
 // LG      logos by domain, from get_brand_logos, only for the domains the page shows (the top 5 of each list): {domain: 'data:image/png;base64,...'}
 // WHO     who fixes what, in the overview: {audit: [roles], owned: [roles], earned: [roles]}. Change only if the report calls for it.
 // INTRO   optional one sentence under the overview title. Leave '' for the standard sentence.
@@ -326,6 +322,8 @@ function str(x){return x==null?'':String(x)}
 function e(s){return str(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function link(u){u=str(u).trim();return /^https?:\/\/[^\s"'<>]+$/i.test(u)?u:''}
 function logo(d){d=str(d);return /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+\/=]+$/.test(d)?d:''}
+// An amount as the reader sees it: five decimals. Text with no number in it stays as it is.
+function amt(x){return /\d/.test(str(x))?'$'+num(x).toFixed(5):str(x)}
 function num(x){var n=parseFloat(str(x).replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n}
 function has(x){return x!==''&&x!=null&&!(Array.isArray(x)&&!x.length)}
 CHECKS=arr(CHECKS);RECS=arr(RECS);WF=arr(WF);WFCTA=arr(WFCTA);PLAY=arr(PLAY);
@@ -346,8 +344,6 @@ function item(p,ttl,st,body,locked,extra){
 function agent(text){return blk('Hand it to your agent','<p class="muted">Paste this into your AI tool.</p><div class="agent"><pre class="code" data-prompt>'+e(text)+'</pre><button type="button" class="copy" data-copy>Copy</button></div>')}
 function empty(t){return '<p class="muted">'+e(t)+'</p>'}
 var NEXTP={
-  crawl:['Crawl Insights was not run for this report.','Run Crawl Insights for '+DOM+' with MoltMentions, then rebuild my Recommended Actions Report with it.'],
-  page:['No page was audited for this report.','Run a page audit of https://'+DOM+'/ (or tell me another page of '+DOM+') with MoltMentions, then rebuild my Recommended Actions Report with it.'],
   content:['No content recommendations were generated for this report.','Generate content recommendations for '+DOM+' with MoltMentions: 5 on-site and 5 earned, with an outline for each on-site one, then rebuild my Recommended Actions Report with them.']
 };
 function nextStep(k){var n=NEXTP[k];return '<div class="next"><p class="next-h">Next step &#10140;</p><p>'+e(n[0])+'</p>'+agent(n[1])+'</div>'}
@@ -355,26 +351,34 @@ function who(label,list){list=arr(list);return list.length?'<em class="who2"><b>
 function goto(k,text){return '<a href="#'+e(k)+'" data-goto="'+e(k)+'">'+e(text)+'</a>'}
 
 var G={
-  crawl:{n:'Crawl',s:'Crawl Insights',h:'Crawl insights',score:'Crawl readiness',blurb:'Can AI crawlers reach and read '+DOM+'. Ordered by priority.',c:'--s1',ico:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'},
-  entity:{n:'Entity',s:'Entity Signals',h:'Entity signals',score:'Entity signals',blurb:'Schema and entity signals that tell AI engines who '+DOM+' is. Ordered by priority.',c:'--s2',ico:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'},
-  seo:{n:'Content and SEO',s:'Content and SEO',h:'Content and SEO',score:'Content and SEO',blurb:'How the audited pages are structured and written for answer engines. Ordered by priority.',c:'--s3',ico:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'},
+  technical_accessibility:{n:'Technical accessibility',blurb:'Can AI search bots reach and read '+DOM+'. Ordered by priority.',c:'--s1',ico:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'},
+  seo_discoverability:{n:'SEO discoverability',blurb:'Can search and AI answers find and quote the page. Ordered by priority.',c:'--s3',ico:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'},
+  entity_structuring:{n:'Entity structuring',blurb:'Schema that tells AI engines who '+DOM+' is and what it sells. Ordered by priority.',c:'--s2',ico:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'},
+  answer_ready_content:{n:'Answer-ready content',blurb:'Is the page written so an AI engine can quote it. Ordered by priority.',c:'--s6',ico:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'},
   owned:{n:'Owned',s:'Owned',h:'Owned',c:'--s4',ico:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7M9 17h4"/>'},
   earned:{n:'Earned',s:'Earned',h:'Earned',c:'--s5',ico:'<path d="M4 10v4h3l8 4V6L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/>'}
 };
 function checks(g){return CHECKS.filter(function(c){return c&&c.g===g})}
 function recs(k){return RECS.filter(function(r){return r&&r.k===k})}
-function todo(g){return checks(g).filter(function(c){return str(c.s).toUpperCase()!=='PASS'})}
-var TECH=['crawl','entity','seo'];
+function st(c){return str(c.s).toUpperCase()}
+function todo(g){return checks(g).filter(function(c){return st(c)!=='PASS'&&st(c)!=='NA'})}
+var TECH=['technical_accessibility','seo_discoverability','entity_structuring','answer_ready_content'];
+/* g may be the key or the section name the tool returns; the three older group names still work */
+CHECKS.forEach(function(c){if(c){var k=str(c.g).toLowerCase().replace(/[^a-z]+/g,'_');c.g={crawl:TECH[0],seo:TECH[1],entity:TECH[2]}[k]||k}});
+TECH.forEach(function(g){var n=G[g].n;G[g].s=G[g].h=n;
+  NEXTP[g]=[n+' was not run for this report.','Use the MoltMentions tool actions_recommendations_'+g+'_start for '+DOM+(g===TECH[0]?'':' with page_url https://'+DOM+'/ (or ask me which page)')+'. Show me the price and wait for my yes. Then rebuild my Recommended Actions Report with the result.']});
+/* the page name, only where one tab holds more than one page */
+function pageName(c){var p={};checks(c.g).forEach(function(x){p[str(x.pl)]=1});return Object.keys(p).length>1?str(c.pl):''}
 var STAGES=TECH.concat(['owned','earned']);
 function count(g){return g==='owned'||g==='earned'?recs(g).length:todo(g).length}
 var TOTAL=STAGES.reduce(function(a,g){return a+count(g)},0);
 
 /* Fix with AI: the prompt starts with the ask, so a chat link that cuts it short loses only the end of the code. */
 function fixPrompt(c,at){
-  var area=c.g==='crawl'?'crawl':c.g==='entity'?'entity':'content and SEO';
+  var area=G[c.g].n;
   return 'Fix this '+area+' check from my MoltMentions audit of '+DOM+'. Apply it in my codebase: list the files you would change and show me the diff before you edit anything. Use my real content, not the placeholders.\n\n'+
     'CHECK: '+str(c.t)+' ('+str(c.p)+' priority, '+str(c.s).toUpperCase()+')\nFIX IT ON: '+at+'\n\n'+
-    (has(c.what)?'WHAT THIS CHECKS: '+c.what+'\n\n':'')+(has(c.why)?'WHY FIX IT: '+c.why+'\n\n':'')+(has(c.where)?'HOW TO FIX IT: '+c.where+'\n\n':'')+
+    (has(c.what)?'WHAT THIS CHECKS: '+c.what+'\n\n':'')+(has(c.why)?'WHY FIX IT: '+c.why+'\n\n':'')+(has(c.how||c.where)?'HOW TO FIX IT: '+(c.how||c.where)+'\n\n':'')+
     (has(c.code)?'SUGGESTED CODE (the tool\'s generic example, adapt it to my real files):\n```\n'+c.code+'\n```':'');
 }
 function fixHref(base,p){
@@ -392,23 +396,25 @@ function checkItem(c){
   var menu='<div class="fixwrap"><button type="button" class="fixbtn" data-fixtoggle aria-haspopup="menu" aria-expanded="false">Fix with AI <i aria-hidden="true">&#9662;</i></button><div class="fixmenu" role="menu">'+
     '<a role="menuitem" href="'+e(fixHref('https://claude.ai/new?q=',pr))+'" target="_blank" rel="noopener noreferrer" data-fixprompt="'+e(pr)+'">Fix with Claude</a>'+
     '<a role="menuitem" href="'+e(fixHref('https://chatgpt.com/?q=',pr))+'" target="_blank" rel="noopener noreferrer" data-fixprompt="'+e(pr)+'">Fix with ChatGPT</a></div></div>';
-  var fix='';
+  var fix=para(c.how);
   if(has(c.where))fix+='<p><strong>Where (suggested):</strong> '+e(c.where)+'</p>';
   if(link(c.url))fix+='<p><a href="'+e(link(c.url))+'" target="_blank" rel="noopener noreferrer">Open the guide</a></p>';
   if(has(c.code))fix+='<h4 class="sc">Suggested code</h4><div class="agent codewrap"><pre class="code" data-prompt>'+e(c.code)+'</pre><button type="button" class="copy" data-copy>Copy</button></div>';
   var body='<div class="tech"><div class="fixrow"><div class="fixon"><h4>Fix on</h4><span>'+on+'</span></div>'+menu+'</div>'+
-    blk('What this checks',para(c.what))+blk('Why fix it',para(c.why))+blk('How to fix',fix)+'</div>';
-  return item(c.p,c.t,stat(c.s),body,c.lock,has(c.own)?'<span class="rolechip">'+e(c.own)+'</span>':'');
+    blk('What this checks',para(c.what))+blk('What we found',para(c.problem)+dl(arr(c.seen).map(function(x){return [x.name,x.value]})))+blk('Why fix it',para(c.why))+blk('How to fix',fix)+'</div>';
+  var p=pageName(c);
+  return item(c.p,c.t+(p?' · '+p:''),stat(c.s),body,c.lock,has(c.own)?'<span class="rolechip">'+e(c.own)+'</span>':'');
 }
 function techPane(g){
-  var m=G[g],all=checks(g),open=todo(g),pass=all.filter(function(c){return str(c.s).toUpperCase()==='PASS'}),
-      warn=all.filter(function(c){return str(c.s).toUpperCase()==='WARN'}).length,fail=all.filter(function(c){return str(c.s).toUpperCase()==='FAIL'}).length,
-      tot=all.length,pct=tot?Math.round(pass.length*100/tot):0,col=pct>=70?'var(--good)':pct>=40?'var(--mid)':'var(--bad)';
-  var head='<div class="pane-head"><div><h2>'+e(m.h)+'</h2><p class="blurb">'+e(m.blurb)+'</p>'+(tot?'<div class="bar-row"><span class="bar"><i class="p" style="width:'+(pass.length*100/tot)+'%"></i><i class="w" style="width:'+(warn*100/tot)+'%"></i><i class="f" style="width:'+(fail*100/tot)+'%"></i></span><span class="ovs">'+pass.length+' pass · '+warn+' warn · '+fail+' fail</span></div>':'')+'</div>'+
-    (tot?'<div class="scorebox"><div class="sv">'+pass.length+'<small>/'+tot+'</small></div><div class="sb"><div class="sl">'+e(m.score)+'</div><div class="sn">Checks passing</div><span class="sbar"><i style="width:'+pct+'%;background:'+col+'"></i></span></div></div>':'')+'</div>';
-  var list=open.length?'<ol class="items">'+open.map(checkItem).join('')+'</ol>':(tot?empty('Every check passes.'):nextStep(g==='crawl'?'crawl':'page'));
-  var ok=pass.length?'<details class="okl"><summary>'+pass.length+(pass.length===1?' check passes':' checks pass')+'</summary><ul>'+pass.map(function(c){return '<li><span class="st pass">PASS</span>'+e(c.t)+'</li>'}).join('')+'</ul></details>':'';
-  return head+list+ok;
+  var m=G[g],all=checks(g),open=todo(g),pass=all.filter(function(c){return st(c)==='PASS'}),na=all.filter(function(c){return st(c)==='NA'}),
+      warn=all.filter(function(c){return st(c)==='WARN'}).length,fail=all.filter(function(c){return st(c)==='FAIL'}).length,tot=pass.length+warn+fail;
+  var head='<div class="pane-head"><div><h2>'+e(m.h)+(all.length?'':' <span class="st">LOCKED</span>')+'</h2><p class="blurb">'+e(m.blurb)+'</p>'+(tot?'<div class="bar-row"><span class="bar"><i class="p" style="width:'+(pass.length*100/tot)+'%"></i><i class="w" style="width:'+(warn*100/tot)+'%"></i><i class="f" style="width:'+(fail*100/tot)+'%"></i></span><span class="ovs">'+pass.length+' pass · '+warn+' warn · '+fail+' fail'+(na.length?' · '+na.length+' n/a':'')+'</span></div>':'')+'</div></div>';
+  if(!all.length)return head+nextStep(g);
+  var list=open.length?'<ol class="items">'+open.map(checkItem).join('')+'</ol>':(tot?empty('Every check passes.'):'');
+  var row=function(c){var p=pageName(c),why=st(c)==='NA'?str(c.reason):'';return '<li><span class="st '+(st(c)==='NA'?'na">n/a':'pass">PASS')+'</span>'+e(c.t)+(p?' · '+e(p):'')+(why?' <span class="muted">· '+e(why)+'</span>':'')+'</li>'};
+  var ok=pass.length?'<details class="okl"><summary>'+pass.length+(pass.length===1?' check passes':' checks pass')+'</summary><ul>'+pass.map(row).join('')+'</ul></details>':'';
+  var skip=na.length?'<details class="okl" open><summary>'+na.length+(na.length===1?' check':' checks')+' not applicable</summary><ul>'+na.map(row).join('')+'</ul></details>':'';
+  return head+list+ok+skip;
 }
 /* content items: logos come from LG (data addresses), cited pages from CITES, other cited sites from TOPSRC */
 function host(u){var m=/^https?:\/\/([^\/?#]+)/i.exec(str(u));return m?m[1].replace(/^www\./i,''):''}
@@ -519,10 +525,10 @@ function recPane(k){
   return '<h2>'+e(m.h)+'</h2><p class="blurb">'+e(blurb)+'</p>'+(l.length?'<ol class="items">'+l.map(function(r){return recItem(r,k)}).join('')+'</ol>':(recs('owned').length||recs('earned').length?empty('No '+k+' recommendations were returned for this report.'):nextStep('content')));
 }
 function overview(){
-  var cover='<section class="cover2"><h2 class="cov-h">Recommended Actions</h2><p class="cov-p">'+e(has(INTRO)?INTRO:'How '+DOM+' reads to AI engines, in the order an engine meets a brand: '+(TECH.indexOf('crawl')>-1?'crawl, ':'')+'entity, page, then what to publish. '+TOTAL+' action'+(TOTAL===1?'':'s')+' in all.')+'</p>';
+  var cover='<section class="cover2"><h2 class="cov-h">Recommended Actions</h2><p class="cov-p">'+e(has(INTRO)?INTRO:'How '+DOM+' reads to AI engines: four technical areas, then what to publish. '+TOTAL+' action'+(TOTAL===1?'':'s')+' in all.')+'</p>';
   var miss=[];
-  if(!checks('crawl').length)miss.push(goto('crawl','Crawl Insights'));
-  if(!checks('entity').length&&!checks('seo').length)miss.push(goto('entity','a page audit'));
+  var ran=TECH.filter(function(g){return checks(g).length});
+  TECH.forEach(function(g){if(!checks(g).length)miss.push(goto(g,G[g].n))});
   if(!recs('owned').length&&!recs('earned').length)miss.push(goto('owned','content recommendations'));
   if(miss.length)cover+='<p class="cov-p"><strong>Next step &#10140;</strong> Not run yet: '+miss.join(', ')+'. Each tab has the prompt to run it.</p>';
   var sc=arr(AUDIT.scores);
@@ -536,11 +542,11 @@ function overview(){
   }
   cover+='</section>';
   var stepper='<div class="flow-head"><h3>How AI engines reach your brand</h3><span class="muted">Copy-paste ready fixes. Pick a stage to open its list.</span></div><div class="stepper" role="group" aria-label="Stages">'+
-    STAGES.map(function(g,i){return '<button type="button" class="stp" style="--c:var('+G[g].c+')" data-goto="'+g+'"><span class="sn1"><i>'+(i+1)+'</i> '+e(G[g].s)+'</span><span class="sn2">'+count(g)+' action'+(count(g)===1?'':'s')+'</span></button>'}).join('')+'</div>';
+    STAGES.map(function(g,i){return '<button type="button" class="stp" style="--c:var('+G[g].c+')" data-goto="'+g+'"><span class="sn1"><i>'+(i+1)+'</i> '+e(G[g].s)+'</span><span class="sn2">'+(TECH.indexOf(g)>-1&&!checks(g).length?'&#128274; Locked':count(g)+' action'+(count(g)===1?'':'s'))+'</span></button>'}).join('')+'</div>';
   var t=TECH.length,cols='repeat('+STAGES.length+',minmax(0,1fr))';
   var cpx='<div class="cpx" style="grid-template-columns:'+cols+'" aria-label="What each stage produced"><div class="cpx-con" style="grid-template-columns:'+cols+'" aria-hidden="true">'+
     STAGES.map(function(g,i){return '<i style="--c:var('+G[g].c+')'+(i>=t?';height:34px':'')+'"></i>'}).join('')+'<span class="join" style="grid-column:1 / '+(t+1)+'"></span></div>'+
-    '<div class="cpx-g cpx-a" style="grid-column:1 / '+(t+1)+'"><div class="cpx-c" style="--c:var(--s3)"><strong>Audited your site</strong><span>'+(TECH.indexOf('crawl')>-1?'AI crawlability, entity':'Entity')+' signals (schema), snippets and answer-ready content (AEO), and SEO structure.</span>'+who('Who fixes it',WHO.audit)+'</div>'+
+    '<div class="cpx-g cpx-a" style="grid-column:1 / '+(t+1)+'"><div class="cpx-c" style="--c:var(--s3)"><strong>Audited your site</strong><span>'+e(ran.map(function(g){return G[g].n}).join(', ')||'No technical check run yet.')+'</span>'+who('Who fixes it',WHO.audit)+'</div>'+
     '<div class="cpx-c cpx-sub" style="--c:var(--s1)"><strong>'+(has(AUDIT.pages)?'Audited '+e(AUDIT.pages):'Audited your site')+'</strong>'+(link(PLAYURL)?'<span>Want more pages covered? '+goto('playground','Audit more pages in the playground')+'.</span>':'')+'</div></div>'+
     '<div class="cpx-g cpx-b" style="grid-column:'+(t+1)+'"><div class="cpx-c" style="--c:var(--s4)"><strong>'+count('owned')+' owned media piece'+(count('owned')===1?'':'s')+' for your website</strong><span>Pages to publish on your site.</span>'+who('Who fixes it',WHO.owned)+'</div></div>'+
     '<div class="cpx-g cpx-d" style="grid-column:'+(t+2)+'"><div class="cpx-c" style="--c:var(--s5)"><strong>'+count('earned')+' earned media piece'+(count('earned')===1?'':'s')+'</strong><span>Placements on other sites the engines cite.</span>'+who('Who fixes it',WHO.earned)+'</div></div></div>';
@@ -548,9 +554,9 @@ function overview(){
 }
 function spend(){
   var rows=arr(SPEND.rows),max=rows.reduce(function(a,r){return Math.max(a,num(r[2]))},0);
-  var tb=rows.map(function(r){return '<tr><td>'+(has(r[0])?'<span class="pre">'+e(r[0])+'</span> ':'')+'<span class="rest">'+e(r[1])+'</span></td><td class="r"><div class="cbar"><i style="width:'+(max?Math.round(num(r[2])*100/max):0)+'%"></i></div>'+e(r[2])+'</td></tr>'}).join('');
+  var tb=rows.map(function(r){return '<tr><td>'+(has(r[0])?'<span class="pre">'+e(r[0])+'</span> ':'')+'<span class="rest">'+e(r[1])+'</span></td><td class="r"><div class="cbar"><i style="width:'+(max?Math.round(num(r[2])*100/max):0)+'%"></i></div>'+e(amt(r[2]))+'</td></tr>'}).join('');
   var out='<h2>Spend'+(SPEND.illustrative===true?'<span class="illus">Illustrative</span>':'')+'</h2><p class="blurb">What each paid step cost, then the facts of the runs.</p>';
-  out+=rows.length?'<div class="tw"><table class="cost"><thead><tr><th>Step</th><th class="r">Billed</th></tr></thead><tbody>'+tb+(has(SPEND.total)?'<tr class="total"><td>Total</td><td class="r">'+e(SPEND.total)+'</td></tr>':'')+'</tbody></table></div>':empty('Not measured: no amounts were returned.');
+  out+=rows.length?'<div class="tw"><table class="cost"><thead><tr><th>Step</th><th class="r">Billed</th></tr></thead><tbody>'+tb+(has(SPEND.total)?'<tr class="total"><td>Total</td><td class="r">'+e(amt(SPEND.total))+'</td></tr>':'')+'</tbody></table></div>':empty('Not measured: no amounts were returned.');
   if(has(SPEND.note))out+='<p class="muted">'+e(SPEND.note)+'</p>';
   var f=arr(SPEND.facts).filter(function(x){return has(x[1])});
   if(AUDIT&&has(AUDIT.status))f.unshift(['Audit status',AUDIT.status]);
@@ -566,12 +572,12 @@ function play(){
 function ni(path){return '<span class="ni"><svg viewBox="0 0 24 24" aria-hidden="true">'+path+'</svg></span>'}
 function nb(k,label,ico,n,sub){return '<button type="button" role="tab" id="t-'+k+'" data-tab="'+k+'" title="'+e(label)+'" aria-controls="p-'+k+'" aria-selected="false"'+(sub?' class="sub"':'')+'>'+ni(ico)+'<span class="nl">'+e(label)+'</span>'+(n==null?'':'<b>'+n+'</b>')+'</button>'}
 var lg=logo(LOGO);
-var spent=has(SPEND.total)?SPEND.total:'';
+var spent=has(SPEND.total)?amt(SPEND.total):'';
 document.getElementById('top').innerHTML='<h1 class="ttlh"><span>Close citation gaps for</span>'+(lg?'<img class="brandlogo" src="'+lg+'" alt="" width="48" height="48">':'')+'<span>'+e(NAME)+'</span></h1>'+
   '<div class="hdr-r2"><div class="meta">'+(has(DATE)?'<span>Audited <b>'+e(DATE)+'</b></span>':'')+(spent?'<span>Spent <b>'+e(spent)+'</b></span>':'')+'<button type="button" class="switch" id="theme" aria-label="Switch between light and dark mode"><span>&#9790;</span><span>&#9728;</span></button></div>'+
   '<div class="built"><span class="kick">Built with</span><span class="wordmark">Molt<b>Mentions</b></span><span class="tagline2">The <span class="best2">best</span> AI search API for Brand Visibility &amp; Attribution</span></div></div>';
 var nav=nb('overview','Overview','<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',null,false)+
-  '<div class="grp" role="presentation">Technical recommendations</div><div class="gb">'+TECH.map(function(g){return nb(g,G[g].n,G[g].ico,count(g),true)}).join('')+'</div>'+
+  '<div class="grp" role="presentation">Technical recommendations</div><div class="gb">'+TECH.map(function(g){return nb(g,G[g].n,G[g].ico,checks(g).length?count(g):'&#128274;',true)}).join('')+'</div>'+
   '<div class="grp" role="presentation">Content recommendations</div><div class="gb">'+['owned','earned'].map(function(g){return nb(g,G[g].n,G[g].ico,count(g),true)}).join('')+'</div>'+
   nb('spend','Spend','<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',null,false)+nb('playground','Try Playground','<path d="M7 4l13 8-13 8z"/>',null,false);
 document.getElementById('side-nav').innerHTML=nav;

@@ -411,10 +411,11 @@ function checkItem(c){
   var fix=para(c.how);
   if(has(c.url)&&!link(c.url))fix+='<p><strong>Where:</strong> '+e(c.url)+'</p>';
   if(has(c.where))fix+='<p><strong>Where (suggested):</strong> '+e(c.where)+'</p>';
-  if(link(c.url))fix+='<p><a href="'+e(link(c.url))+'" target="_blank" rel="noopener noreferrer">Open the guide</a></p>';
   if(has(c.code))fix+='<h4 class="sc">Suggested code</h4><div class="agent codewrap"><pre class="code" data-prompt>'+e(c.code)+'</pre><button type="button" class="copy" data-copy>Copy</button></div>';
+  /* the model's note about the page reads as a plain sentence, without its evidence label */
+  var note=function(x){return x.name==='seen by AI'},seen=arr(c.seen);
   var body='<div class="tech"><div class="fixrow"><div class="fixon"><h4>Fix on</h4><span>'+on+'</span></div>'+menu+'</div>'+
-    blk('What this checks',para(c.what))+blk('What we found',para(c.problem)+dl(arr(c.seen).map(function(x){return [x.name,x.value]})))+blk('Why fix it',para(c.why))+blk('How to fix',fix)+'</div>';
+    blk('What this checks',para(c.what))+blk('What we found',para(c.problem)+seen.filter(note).map(function(x){return para(x.value)}).join('')+dl(seen.filter(function(x){return !note(x)}).map(function(x){return [x.name,x.value]})))+blk('Why fix it',para(c.why))+blk('How to fix',fix)+'</div>';
   var p=pageName(c);
   return item(c.p,c.t+(p?' · '+p:''),stat(c.s),body,c.lock,has(c.own)?'<span class="rolechip">'+e(c.own)+'</span>':'');
 }

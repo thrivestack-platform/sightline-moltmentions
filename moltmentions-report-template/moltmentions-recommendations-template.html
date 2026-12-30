@@ -93,6 +93,8 @@ main { background:var(--bg); border:1px solid var(--rule); border-radius:22px; p
 .bar-row { display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; margin:6px 0 12px } .bar-row .bar { width:220px; margin:0 }
 .cost th.r,.cost td.r { text-align:right } .cost .pre { color:var(--muted) } .cost .rest { color:var(--ink) } .cost td { padding:14px 12px }
 .cbar { width:176px; height:6px; border-radius:3px; background:var(--rule); margin:0 0 6px auto } .cbar i { display:block; height:100%; border-radius:3px; background:linear-gradient(90deg,#9A3412,var(--orange)) }
+@media (max-width:520px){.cbar{display:none}}
+.cost tr:has(+tr.part) td { border-bottom:0; padding-bottom:4px } .cost tr.part td { padding-top:4px; padding-bottom:4px } .cost tr.part td:first-child { padding-left:28px } .cost tr.part:not(:has(+tr.part)) td { padding-bottom:14px }
 .cost .total td { color:var(--orange); font-weight:600; border-bottom:0 }
 .card { background:var(--card); border:1px solid var(--rule); border-radius:12px; padding:6px 20px 18px; margin-top:24px } .card h3 { margin-top:14px }
 .lgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:14px 22px } .lgrid span { display:block; font-size:12px; color:var(--muted) } .lgrid b { color:var(--ink); font-weight:500 }
@@ -157,7 +159,10 @@ h1,h2,h3 { line-height:1.15 } h2 { font-size:22px } .pane > h2 { font-size:28px;
 .cov-p { max-width:68ch; color:var(--body); margin:0 }
 .pane-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px 28px; align-items:start; margin-bottom:6px } .pane-head .srcline { margin-bottom:6px }
 .pane-head h2 { font-size:36px; margin-bottom:6px } .pane-head .bar-row { margin:12px 0 0 }
-@media (max-width:820px) { .pane-head { grid-template-columns:minmax(0,1fr) } }
+.scorebox { display:flex; align-items:center; gap:20px; min-width:320px; background:var(--card); border:1px solid var(--rule); border-radius:14px; padding:16px 24px; box-shadow:var(--shadow) }
+.scorebox .sv { font:500 46px/1 var(--serif); color:var(--ink) } .scorebox .sv small { font:400 14px var(--sans); color:var(--muted); margin-left:2px } .scorebox .sb { flex:1; min-width:0 } .scorebox .sl { font-weight:600; color:var(--ink) } .scorebox .sn { font-size:12.5px; color:var(--muted) }
+.sbar { display:block; height:6px; border-radius:3px; background:var(--rule); margin-top:8px; overflow:hidden } .sbar i { display:block; height:100% }
+@media (max-width:820px) { .pane-head { grid-template-columns:minmax(0,1fr) } .scorebox { min-width:0 } }
 .rail,.shell[data-collapsed="false"] .rail { width:216px } .shell[data-collapsed="true"] .rail { width:64px }
 @media (max-width:820px) { .rail,.shell[data-collapsed] .rail { width:auto; min-width:0 } .side { max-width:100% } }
 @media (max-width:820px) { .rail,.shell[data-collapsed] .rail { width:auto; min-width:0 } .side { align-self:stretch; max-width:100% } }
@@ -296,8 +301,15 @@ th.sortable{user-select:none}th.sortable::after{content:" \2195";color:var(--mut
 // WFCTA   up to two links under the progress list: [[label, page key, playground step number or 0]]
 // PLAY    no longer shown (the Playground tab is one button and a title). The playground steps: [{tab: 'Answers', why, ask, ans, cards: [[label, value, hint]]}]. ans and cards use only tool results.
 // PLAYURL the playground link, the app address from the guide followed by /moltmentions/assistant-playground. The template tool fills it itself; in a cloned file replace {{PLAYGROUND_URL}}. Set '' to hide it.
-// SPEND   {rows: [[kind, label, amount]], total, note, illustrative, facts: [[label, value]]} from the amounts the tools
+// SPEND   {rows: [[kind, label, amount, parts]], total, note, illustrative, facts: [[label, value]]} from the amounts the tools
 //         returned (account_wallet_estimate, account_usage, account_wallet_transactions). illustrative is true when they are list prices.
+//         rows: only what ran and was charged, one row per API called. Audit rows have kind '' and are named 'Site audit', 'Page audit', or the single check's name.
+//         A page audit is one row: 'Page audit (/pricing)' for one page, or 'Page audit (3 pages)' for more, with the total billed. Its parts are totals too.
+//         This report lists only its own steps: the technical checks, content recommendations and saving their results, never the brand kit, prompts
+//         or answers. total is the sum of these rows. One check run on several pages is one row, such as 'SEO discoverability (3 pages)', with the total billed.
+//         parts: [[name, list price]], numbered under the row. Site audit: Technical site audit, SEO discoverability (homepage), Entity structuring (homepage),
+//         Answer-ready content (homepage). Page audit: SEO discoverability, Entity structuring, Answer-ready content. A single check has no parts.
+//         Give the parts their amounts only when they add up to what was billed; otherwise ''.
 var BRAND={name:'',domain:''};
 var LOGO='';
 var DATE='';
@@ -378,7 +390,7 @@ function fixPrompt(c,at){
   var area=G[c.g].n;
   return 'Fix this '+area+' check from my MoltMentions audit of '+DOM+'. Apply it in my codebase: list the files you would change and show me the diff before you edit anything. Use my real content, not the placeholders.\n\n'+
     'CHECK: '+str(c.t)+' ('+str(c.p)+' priority, '+str(c.s).toUpperCase()+')\nFIX IT ON: '+at+'\n\n'+
-    (has(c.what)?'WHAT THIS CHECKS: '+c.what+'\n\n':'')+(has(c.why)?'WHY FIX IT: '+c.why+'\n\n':'')+(has(c.how||c.where)?'HOW TO FIX IT: '+(c.how||c.where)+'\n\n':'')+
+    (has(c.what)?'WHAT THIS CHECKS: '+c.what+'\n\n':'')+(has(c.why)?'WHY FIX IT: '+c.why+'\n\n':'')+(has(c.how||c.where)?'HOW TO FIX IT: '+(c.how||c.where)+'\n\n':'')+(has(c.url)&&!link(c.url)?'WHERE: '+c.url+'\n\n':'')+
     (has(c.code)?'SUGGESTED CODE (the tool\'s generic example, adapt it to my real files):\n```\n'+c.code+'\n```':'');
 }
 function fixHref(base,p){
@@ -397,6 +409,7 @@ function checkItem(c){
     '<a role="menuitem" href="'+e(fixHref('https://claude.ai/new?q=',pr))+'" target="_blank" rel="noopener noreferrer" data-fixprompt="'+e(pr)+'">Fix with Claude</a>'+
     '<a role="menuitem" href="'+e(fixHref('https://chatgpt.com/?q=',pr))+'" target="_blank" rel="noopener noreferrer" data-fixprompt="'+e(pr)+'">Fix with ChatGPT</a></div></div>';
   var fix=para(c.how);
+  if(has(c.url)&&!link(c.url))fix+='<p><strong>Where:</strong> '+e(c.url)+'</p>';
   if(has(c.where))fix+='<p><strong>Where (suggested):</strong> '+e(c.where)+'</p>';
   if(link(c.url))fix+='<p><a href="'+e(link(c.url))+'" target="_blank" rel="noopener noreferrer">Open the guide</a></p>';
   if(has(c.code))fix+='<h4 class="sc">Suggested code</h4><div class="agent codewrap"><pre class="code" data-prompt>'+e(c.code)+'</pre><button type="button" class="copy" data-copy>Copy</button></div>';
@@ -407,8 +420,10 @@ function checkItem(c){
 }
 function techPane(g){
   var m=G[g],all=checks(g),open=todo(g),pass=all.filter(function(c){return st(c)==='PASS'}),na=all.filter(function(c){return st(c)==='NA'}),
-      warn=all.filter(function(c){return st(c)==='WARN'}).length,fail=all.filter(function(c){return st(c)==='FAIL'}).length,tot=pass.length+warn+fail;
-  var head='<div class="pane-head"><div><h2>'+e(m.h)+(all.length?'':' <span class="st">LOCKED</span>')+'</h2><p class="blurb">'+e(m.blurb)+'</p>'+(tot?'<div class="bar-row"><span class="bar"><i class="p" style="width:'+(pass.length*100/tot)+'%"></i><i class="w" style="width:'+(warn*100/tot)+'%"></i><i class="f" style="width:'+(fail*100/tot)+'%"></i></span><span class="ovs">'+pass.length+' pass · '+warn+' warn · '+fail+' fail'+(na.length?' · '+na.length+' n/a':'')+'</span></div>':'')+'</div></div>';
+      warn=all.filter(function(c){return st(c)==='WARN'}).length,fail=all.filter(function(c){return st(c)==='FAIL'}).length,tot=pass.length+warn+fail,
+      pct=tot?Math.round(pass.length*100/tot):0,col=pct>=70?'var(--good)':pct>=40?'var(--mid)':'var(--bad)';
+  var head='<div class="pane-head"><div><h2>'+e(m.h)+(all.length?'':' <span class="st">LOCKED</span>')+'</h2><p class="blurb">'+e(m.blurb)+'</p>'+(tot?'<div class="bar-row"><span class="bar"><i class="p" style="width:'+(pass.length*100/tot)+'%"></i><i class="w" style="width:'+(warn*100/tot)+'%"></i><i class="f" style="width:'+(fail*100/tot)+'%"></i></span><span class="ovs">'+pass.length+' pass · '+warn+' warn · '+fail+' fail'+(na.length?' · '+na.length+' n/a':'')+'</span></div>':'')+'</div>'+
+    (tot?'<div class="scorebox"><div class="sv">'+pass.length+'<small>/'+tot+'</small></div><div class="sb"><div class="sl">'+e(m.h)+'</div><div class="sn">Checks passing</div><span class="sbar"><i style="width:'+pct+'%;background:'+col+'"></i></span></div></div>':'')+'</div>';
   if(!all.length)return head+nextStep(g);
   var list=open.length?'<ol class="items">'+open.map(checkItem).join('')+'</ol>':(tot?empty('Every check passes.'):'');
   var row=function(c){var p=pageName(c),why=st(c)==='NA'?str(c.reason):'';return '<li><span class="st '+(st(c)==='NA'?'na">n/a':'pass">PASS')+'</span>'+e(c.t)+(p?' · '+e(p):'')+(why?' <span class="muted">· '+e(why)+'</span>':'')+'</li>'};
@@ -554,7 +569,7 @@ function overview(){
 }
 function spend(){
   var rows=arr(SPEND.rows),max=rows.reduce(function(a,r){return Math.max(a,num(r[2]))},0);
-  var tb=rows.map(function(r){return '<tr><td>'+(has(r[0])?'<span class="pre">'+e(r[0])+'</span> ':'')+'<span class="rest">'+e(r[1])+'</span></td><td class="r"><div class="cbar"><i style="width:'+(max?Math.round(num(r[2])*100/max):0)+'%"></i></div>'+e(amt(r[2]))+'</td></tr>'}).join('');
+  var tb=rows.map(function(r){return '<tr><td>'+(has(r[0])?'<span class="pre">'+e(r[0])+'</span> ':'')+'<span class="rest">'+e(r[1])+'</span></td><td class="r"><div class="cbar"><i style="width:'+(max?Math.round(num(r[2])*100/max):0)+'%"></i></div>'+e(amt(r[2]))+'</td></tr>'+arr(r[3]).map(function(p,i){return '<tr class="part"><td><span class="pre">'+(i+1)+'. '+e(p[0])+'</span></td><td class="r"><span class="pre">'+e(amt(p[1]))+'</span></td></tr>'}).join('')}).join('');
   var out='<h2>Spend'+(SPEND.illustrative===true?'<span class="illus">Illustrative</span>':'')+'</h2><p class="blurb">What each paid step cost, then the facts of the runs.</p>';
   out+=rows.length?'<div class="tw"><table class="cost"><thead><tr><th>Step</th><th class="r">Billed</th></tr></thead><tbody>'+tb+(has(SPEND.total)?'<tr class="total"><td>Total</td><td class="r">'+e(amt(SPEND.total))+'</td></tr>':'')+'</tbody></table></div>':empty('Not measured: no amounts were returned.');
   if(has(SPEND.note))out+='<p class="muted">'+e(SPEND.note)+'</p>';
@@ -641,10 +656,11 @@ function key(el,k){var t=el.querySelector('.tag'),s=el.querySelector('.st'),n=el
   var ths=t.querySelectorAll('thead th'),tb=t.tBodies[0];if(!tb)return;
   [].forEach.call(ths,function(th,ci){th.classList.add('sortable');th.tabIndex=0;
     function go(){var d=th.dataset.dir==='1'?-1:1;[].forEach.call(ths,function(x){x.removeAttribute('data-dir')});th.dataset.dir=d;
-      var rows=[].slice.call(tb.rows),fixed=rows.filter(function(r){return r.classList.contains('total')}),body=rows.filter(function(r){return fixed.indexOf(r)<0});
+      var rows=[].slice.call(tb.rows),head;rows.forEach(function(r){if(r.classList.contains('part')){if(head)head.parts.push(r)}else{head=r;r.parts=[]}});rows=rows.filter(function(r){return !r.classList.contains('part')});
+      var fixed=rows.filter(function(r){return r.classList.contains('total')}),body=rows.filter(function(r){return fixed.indexOf(r)<0});
       function v(r){var tx=r.cells[ci].textContent.trim(),n=parseFloat(tx.replace(/[^0-9.\-]/g,''));return isNaN(n)||!/\d/.test(tx)?tx.toLowerCase():n}
       body.sort(function(a,b){var x=v(a),y=v(b);return (x<y?-1:x>y?1:0)*d});
-      body.concat(fixed).forEach(function(r){tb.appendChild(r)});}
+      body.concat(fixed).forEach(function(r){[r].concat(r.parts).forEach(function(x){tb.appendChild(x)})});}
     th.addEventListener('click',go);th.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go()}});
   });
 });

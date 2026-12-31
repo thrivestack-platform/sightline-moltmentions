@@ -15,7 +15,7 @@
 :root[data-theme="light"] { --bg:#FFFFFF; --soft:#F7F7F8; --card:#FFFFFF; --frame:#F4F4F5; --ink:#09090B; --body:#3F3F46; --muted:#5F5F67; --rule:#E4E4E7; --orange:#C2410C; --ofill:#C2410C; --chip:#C2410C; --osoft:rgba(194,65,12,.1); --good:#047857; --mid:#A16207; --bad:#B91C1C; color-scheme:light }
 * { box-sizing:border-box } body { background:var(--bg); color:var(--body); font:15px/1.6 var(--sans) }
 h1,h2,h3,h4 { color:var(--ink); font-family:var(--serif); font-weight:500; margin:0; text-wrap:balance } h2 { font-size:28px; line-height:1.2 } h3 { font-size:19px; margin:30px 0 10px }
-a { color:var(--chip) } code,.m { font-family:var(--mono); font-size:12.5px } code { color:var(--ink); overflow-wrap:anywhere }
+a { color:var(--chip) } code,.m { font-family:var(--mono); font-size:12.5px } .blk p.proof { font:12px/1.55 var(--mono); color:var(--muted); overflow-wrap:anywhere; margin:4px 0 0 } code { color:var(--ink); overflow-wrap:anywhere }
 .page { max-width:1240px; margin:0 auto; padding-block:0 48px; padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px)) }
 .top { display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; padding:18px 0; border-bottom:1px solid var(--rule) }
 .ttl0 { display:flex; flex-direction:column; min-width:0 } .ttl0 span { font:500 11px var(--sans); letter-spacing:.1em; text-transform:uppercase; color:var(--muted) } .ttl0 b { font:500 24px var(--serif); color:var(--ink) }
@@ -279,7 +279,7 @@ th.sortable{user-select:none}th.sortable::after{content:" \2195";color:var(--mut
 //         and failed counts, as the tool returned them (never counted by hand). Leave [] when none.
 // CHECKS  one object per check of actions_recommendation (or actions_audit_fixes for an earlier full audit), in the order returned:
 //         {g: the check's section, t: check_name, p: priority, s: status (PASS, WARN, FAIL or NA), reason: why it is NA,
-//          what: what_this_checks, problem, seen: evidence, why: why_fix_it, how: how_to_apply, code: fix_code, url: fix_url,
+//          what: what_this_checks, found (as the tool returned it, never your own words), problem, seen: evidence, why: why_fix_it, how: how_to_apply, code: fix_code, url: fix_url,
 //          pu: page_url, pl: page name (both empty for Technical accessibility), lock: true when locked,
 //          own: owner, the tool's own value for who should fix it (never invent one, leave it empty when the tool gave none)}
 //         g is Technical accessibility, SEO discoverability, Entity structuring or Answer-ready content. A bucket with no
@@ -398,6 +398,18 @@ function fixHref(base,p){
   if(q.length>1500){q=q.slice(0,1500);var i=q.lastIndexOf('\n');if(i>800)q=q.slice(0,i);q+='\n\n(Cut short here. The full prompt is on my clipboard and I will paste it.)'}
   return base+encodeURIComponent(q);
 }
+/* the proof under the sentence, in small text: bots with the same result share a line, and "none" adds nothing */
+function proof(seen){
+  var by=Object.create(null),lines=[];
+  arr(seen).forEach(function(x){
+    var v=str(x.value);
+    if(!has(x.value)||/^none\b/.test(v))return;
+    if(x.name==='seen by AI'){lines.push(v);return}
+    if(by[v]&&/^(allowed|blocked|status \d|opens|gone|not checked|site_down|bad_certificate|redirect_never_ends)/.test(v)){by[v].n+=', '+x.name;return}
+    by[v]={n:x.name,v:v};lines.push(by[v]);
+  });
+  return lines.map(function(l){return '<p class="proof">'+e(typeof l==='string'?l:l.n+': '+l.v)+'</p>'}).join('');
+}
 function checkItem(c){
   var us=(Array.isArray(c.pu)?c.pu:[c.pu]).map(link).filter(Boolean);
   if(!us.length&&/^home/i.test(str(c.pl)))us=['https://'+DOM+'/'];
@@ -415,7 +427,7 @@ function checkItem(c){
   /* the model's note about the page reads as a plain sentence, without its evidence label */
   var note=function(x){return x.name==='seen by AI'},seen=arr(c.seen);
   var body='<div class="tech"><div class="fixrow"><div class="fixon"><h4>Fix on</h4><span>'+on+'</span></div>'+menu+'</div>'+
-    blk('What this checks',para(c.what))+blk('What we found',para(c.problem)+seen.filter(note).map(function(x){return para(x.value)}).join('')+dl(seen.filter(function(x){return !note(x)}).map(function(x){return [x.name,x.value]})))+blk('Why fix it',para(c.why))+blk('How to fix',fix)+'</div>';
+    blk('What this checks',para(c.what))+blk('What we found',has(c.found)?para(c.found)+proof(seen):para(c.problem)+seen.filter(note).map(function(x){return para(x.value)}).join('')+dl(seen.filter(function(x){return !note(x)}).map(function(x){return [x.name,x.value]})))+blk('Why fix it',para(c.why))+blk('How to fix',fix)+'</div>';
   var p=pageName(c);
   return item(c.p,c.t+(p?' · '+p:''),stat(c.s),body,c.lock,has(c.own)?'<span class="rolechip">'+e(c.own)+'</span>':'');
 }
@@ -427,7 +439,7 @@ function techPane(g){
     (tot?'<div class="scorebox"><div class="sv">'+pass.length+'<small>/'+tot+'</small></div><div class="sb"><div class="sl">'+e(m.h)+'</div><div class="sn">Checks passing</div><span class="sbar"><i style="width:'+pct+'%;background:'+col+'"></i></span></div></div>':'')+'</div>';
   if(!all.length)return head+nextStep(g);
   var list=open.length?'<ol class="items">'+open.map(checkItem).join('')+'</ol>':(tot?empty('Every check passes.'):'');
-  var row=function(c){var p=pageName(c),why=st(c)==='NA'?str(c.reason):'';return '<li><span class="st '+(st(c)==='NA'?'na">n/a':'pass">PASS')+'</span>'+e(c.t)+(p?' · '+e(p):'')+(why?' <span class="muted">· '+e(why)+'</span>':'')+'</li>'};
+  var row=function(c){var p=pageName(c),why=str(st(c)==='NA'?c.reason:c.found);return '<li><span class="st '+(st(c)==='NA'?'na">n/a':'pass">PASS')+'</span>'+e(c.t)+(p?' · '+e(p):'')+(why?' <span class="muted">· '+e(why)+'</span>':'')+'</li>'};
   var ok=pass.length?'<details class="okl"><summary>'+pass.length+(pass.length===1?' check passes':' checks pass')+'</summary><ul>'+pass.map(row).join('')+'</ul></details>':'';
   var skip=na.length?'<details class="okl" open><summary>'+na.length+(na.length===1?' check':' checks')+' not applicable</summary><ul>'+na.map(row).join('')+'</ul></details>':'';
   return head+list+ok+skip;

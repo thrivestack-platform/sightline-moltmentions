@@ -280,9 +280,9 @@ th.sortable{user-select:none}th.sortable::after{content:" \2195";color:var(--mut
 // CHECKS  one object per check of actions_recommendation (or actions_audit_fixes for an earlier full audit), in the order returned:
 //         {g: the check's section, t: check_name, p: priority, s: status (PASS, WARN, FAIL or NA), reason: why it is NA,
 //          what: what_this_checks, found (as the tool returned it, never your own words), problem, seen: evidence, why: why_fix_it, how: how_to_apply, code: fix_code, url: fix_url,
-//          pu: page_url, pl: page name (both empty for Technical accessibility), lock: true when locked,
+//          pu: page_url, pl: page name (both empty for AI Crawlability), lock: true when locked,
 //          own: owner, the tool's own value for who should fix it (never invent one, leave it empty when the tool gave none)}
-//         g is Technical accessibility, SEO discoverability, Entity structuring or Answer-ready content. A bucket with no
+//         g is AI Crawlability, On-Page SEO, Structured Data or Answer Readiness. A bucket with no
 //         checks shows as locked, with a prompt to run it.
 // RECS    one object per item of actions_content_ideas, in the order the tool returns them:
 //         {k: 'owned' when channel_type is onsite, 'earned' when it is earned, t: title, topic, p: priority, pr: priority_reason,
@@ -306,9 +306,9 @@ th.sortable{user-select:none}th.sortable::after{content:" \2195";color:var(--mut
 //         rows: only what ran and was charged, one row per API called. Audit rows have kind '' and are named 'Site audit', 'Page audit', or the single check's name.
 //         A page audit is one row: 'Page audit (/pricing)' for one page, or 'Page audit (3 pages)' for more, with the total billed. Its parts are totals too.
 //         This report lists only its own steps: the technical checks, content recommendations and saving their results, never the brand kit, prompts
-//         or answers. total is the sum of these rows. One check run on several pages is one row, such as 'SEO discoverability (3 pages)', with the total billed.
-//         parts: [[name, list price]], numbered under the row. Site audit: Technical site audit, SEO discoverability (homepage), Entity structuring (homepage),
-//         Answer-ready content (homepage). Page audit: SEO discoverability, Entity structuring, Answer-ready content. A single check has no parts.
+//         or answers. total is the sum of these rows. One check run on several pages is one row, such as 'On-Page SEO (3 pages)', with the total billed.
+//         parts: [[name, list price]], numbered under the row. Site audit: AI Crawlability, On-Page SEO (homepage), Structured Data (homepage),
+//         Answer Readiness (homepage). Page audit: On-Page SEO, Structured Data, Answer Readiness. A single check has no parts.
 //         Give the parts their amounts only when they add up to what was billed; otherwise ''.
 var BRAND={name:'',domain:''};
 var LOGO='';
@@ -363,10 +363,10 @@ function who(label,list){list=arr(list);return list.length?'<em class="who2"><b>
 function goto(k,text){return '<a href="#'+e(k)+'" data-goto="'+e(k)+'">'+e(text)+'</a>'}
 
 var G={
-  technical_accessibility:{n:'Technical accessibility',blurb:'Can AI search bots reach and read '+DOM+'. Ordered by priority.',c:'--s1',ico:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'},
-  seo_discoverability:{n:'SEO discoverability',blurb:'Can search and AI answers find and quote the page. Ordered by priority.',c:'--s3',ico:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'},
-  entity_structuring:{n:'Entity structuring',blurb:'Schema that tells AI engines who '+DOM+' is and what it sells. Ordered by priority.',c:'--s2',ico:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'},
-  answer_ready_content:{n:'Answer-ready content',blurb:'Is the page written so an AI engine can quote it. Ordered by priority.',c:'--s6',ico:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'},
+  ai_crawlability:{n:'AI Crawlability',blurb:'Can AI search bots reach and read '+DOM+'. Ordered by priority.',c:'--s1',ico:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'},
+  on_page_seo:{n:'On-Page SEO',blurb:'Can search and AI answers find and quote the page. Ordered by priority.',c:'--s3',ico:'<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'},
+  structured_data:{n:'Structured Data',blurb:'Schema that tells AI engines who '+DOM+' is and what it sells. Ordered by priority.',c:'--s2',ico:'<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'},
+  answer_readiness:{n:'Answer Readiness',blurb:'Is the page written so an AI engine can quote it. Ordered by priority.',c:'--s6',ico:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>'},
   owned:{n:'Owned',s:'Owned',h:'Owned',c:'--s4',ico:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7M9 17h4"/>'},
   earned:{n:'Earned',s:'Earned',h:'Earned',c:'--s5',ico:'<path d="M4 10v4h3l8 4V6L7 10z"/><path d="M18 9a4 4 0 0 1 0 6"/>'}
 };
@@ -374,9 +374,9 @@ function checks(g){return CHECKS.filter(function(c){return c&&c.g===g})}
 function recs(k){return RECS.filter(function(r){return r&&r.k===k})}
 function st(c){return str(c.s).toUpperCase()}
 function todo(g){return checks(g).filter(function(c){return st(c)!=='PASS'&&st(c)!=='NA'})}
-var TECH=['technical_accessibility','seo_discoverability','entity_structuring','answer_ready_content'];
-/* g may be the key or the section name the tool returns; the three older group names still work */
-CHECKS.forEach(function(c){if(c){var k=str(c.g).toLowerCase().replace(/[^a-z]+/g,'_');c.g={crawl:TECH[0],seo:TECH[1],entity:TECH[2]}[k]||k}});
+var TECH=['ai_crawlability','on_page_seo','structured_data','answer_readiness'];
+/* g may be the key or the section name the tool returns; older group names still work */
+CHECKS.forEach(function(c){if(c){var k=str(c.g).toLowerCase().replace(/[^a-z]+/g,'_');c.g={crawl:TECH[0],seo:TECH[1],entity:TECH[2],technical_accessibility:TECH[0],seo_discoverability:TECH[1],entity_structuring:TECH[2],answer_ready_content:TECH[3]}[k]||k}});
 TECH.forEach(function(g){var n=G[g].n;G[g].s=G[g].h=n;
   NEXTP[g]=[n+' was not run for this report.','Use the MoltMentions tool actions_recommendations_'+g+'_start for '+DOM+(g===TECH[0]?'':' with page_url https://'+DOM+'/ (or ask me which page)')+'. Show me the price and wait for my yes. Then rebuild my Recommended Actions Report with the result.']});
 /* the page name, only where one tab holds more than one page */

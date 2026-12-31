@@ -78,7 +78,7 @@ function produced(ctx) {
     extra ?? null);
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   return h("div", { class: "cpx", "aria-label": "What each stage produced" },
-    card("cpx-a", "--s3", "Audited your site", "AI crawlability, entity signals (schema), snippets and answer-ready content (AEO), and SEO structure.", WHO.audit,
+    card("cpx-a", "--s3", "Audited your site", "AI crawlability, on-page SEO, structured data and answer readiness.", WHO.audit,
       h("div", { class: "cpx-c cpx-sub", style: "--c:var(--s1)" },
         h("strong", {}, pages ? `Audited ${plural(pages, "page")}` : "Audited your site"),
         h("span", {}, "Want more pages covered? ", h("button", { class: "linkbtn", type: "button", onclick: run.page }, "Audit another page"), "."))),
